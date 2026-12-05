@@ -39,7 +39,11 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         // FIDO signature types overlay the SSH signature types
         FIDOED25519("sk-ssh-ed25519@openssh.com", Form.FIDO, ED25519),
         FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", Form.FIDO, ECDSA256),
-        WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", Form.WEBAUTHN, ECDSA256);
+        WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", Form.WEBAUTHN, ECDSA256),
+        WEBAUTHNECDSA384("webauthn-sk-ecdsa-sha2-nistp384@openssh.com", Form.WEBAUTHN, ECDSA384),
+        WEBAUTHNECDSA521("webauthn-sk-ecdsa-sha2-nistp521@hardssh.com", Form.WEBAUTHN, ECDSA521),
+        WEBAUTHNED25519("webauthn-sk-ssh-ed25519@openssh.com", Form.WEBAUTHN, ED25519),
+        WEBAUTHNED448("webauthn-sk-ssh-ed448@hardssh.com", Form.WEBAUTHN, ED448);
 
         // How a security key signature wraps the plain signature of its key type
         public enum Form {PLAIN, FIDO, WEBAUTHN}
@@ -88,8 +92,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
 
         public static boolean isFIDO(String sshsig) {
-            var e = fromSSH(sshsig);
-            return Set.of(FIDOED25519, FIDOECDSA256, WEBAUTHNECDSA256).contains(e);
+            return fromSSH(sshsig).form != Form.PLAIN;
         }
 
         public static boolean isNative(String javasig) {
@@ -219,9 +222,6 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         public static Parser<WebAuthnPayload> parser(Parser<? extends SSHSignaturePayload<?>> signatureParser) {
             return src -> {
                 var signature = signatureParser.fromByteBuffer(src);
-                if (!(signature instanceof ECDSAPayload)) {
-                    throw new IllegalArgumentException("Invalid signature type for WebAuthn: " + signature);
-                }
                 var flags = src.get() & 0xFF;
                 var counter = Integer.toUnsignedLong(src.getInt());
                 var origin = SSHWireFormat.get_safe_string(src);
@@ -342,13 +342,13 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             }
             case WebAuthnPayload webauthsig -> {
                 switch (sshkey.getContainer()) {
-                    case SSHPublicKey.SSHFIDOPublicKey fidopub when fidopub.key() instanceof SSHPublicKey.SSHECPublicKey -> {
+                    case SSHPublicKey.SSHFIDOPublicKey fidopub -> {
                         if (!webauthn_clientdata_check(webauthsig.clientdata(), message, webauthsig.origin())) {
                             throw new SignatureException("Client data does not match message!");
                         }
                         yield dtbs_fido(webauthsig.clientdata().getBytes(StandardCharsets.UTF_8), fidopub.appdata(), webauthsig.flags(), webauthsig.counter());
                     }
-                    default -> throw new InvalidKeyException("WebAuthn signatures require a P256 FIDO public key");
+                    default -> throw new InvalidKeyException("WebAuthn signatures require a FIDO public key");
                 }
             }
             default -> message;

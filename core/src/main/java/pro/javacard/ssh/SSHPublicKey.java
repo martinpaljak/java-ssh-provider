@@ -281,16 +281,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
                 }
                 yield new SSHPublicKey(type, new SSHFIDOPublicKey(fidopub.key, bytes));
             }
-            case SSHEdECPublicKey edpub when KeyConf.forKey(edpub.pub()) == KeyConf.ED25519 ->
-                    new SSHPublicKey(KeyConf.FIDO_ED25519.sshType, new SSHFIDOPublicKey(edpub, bytes));
-            case SSHECPublicKey(ECPublicKey pub, KeyConf curve) -> {
-                if (curve.equals(KeyConf.SECP256R1)) {
-                    yield new SSHPublicKey(KeyConf.FIDO_SECP256R1.sshType, new SSHFIDOPublicKey(new SSHECPublicKey(pub, curve), bytes));
-                } else {
-                    throw new IllegalArgumentException("Unsupported curve for FIDO key: " + curve);
-                }
-            }
-            default -> throw new IllegalArgumentException("Unsupported key type for FIDO: " + type);
+            default -> new SSHPublicKey(KeyConf.fromSSH(type).fido().sshType, new SSHFIDOPublicKey(container, bytes));
         };
     }
 

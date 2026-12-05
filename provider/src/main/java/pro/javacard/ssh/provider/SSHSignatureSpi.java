@@ -16,15 +16,17 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.security.*;
 import java.security.spec.AlgorithmParameterSpec;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import static pro.javacard.ssh.SSHSignature.SigConf.*;
 
 public final class SSHSignatureSpi extends SignatureSpi {
     private static final Logger log = Logger.getLogger(SSHSignatureSpi.class.getName());
-    static final Set<String> fidoAlgos = Set.of(FIDOED25519.sshsig, FIDOECDSA256.sshsig, WEBAUTHNECDSA256.sshsig);
+    static final Set<String> fidoAlgos = Arrays.stream(SSHSignature.SigConf.values()).map(s -> s.sshsig).filter(SSHSignature.SigConf::isFIDO).collect(Collectors.toUnmodifiableSet());
     static final Set<String> sshAlgos = Set.of(RSA256.sshsig, RSA512.sshsig, ECDSA256.sshsig, ECDSA384.sshsig, ECDSA521.sshsig, ED25519.sshsig, ED448.sshsig, MLDSA44.sshsig, MLDSA65.sshsig, MLDSA87.sshsig);
     static final Set<String> nativeAlgos = Set.of(RSA256.javasig, RSA512.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, ED25519.javasig, ED448.javasig, MLDSA44.javasig, MLDSA65.javasig, MLDSA87.javasig);
 

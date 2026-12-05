@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
+import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
@@ -63,16 +64,16 @@ public interface SSHSigner {
     }
 
     static SSHSigner softsign_webauthn(KeyPair kp, String origin, int flags, long counter) {
-        var k = KeyConf.forKey(kp.getPrivate());
-        var s = switch (k) {
-            case SECP256R1 -> SSHSignature.SigConf.WEBAUTHNECDSA256;
-            default -> throw new IllegalArgumentException("Unsupported key type: " + k);
-        };
         var identity = SSHPublicKey.fromJavaKey(kp.getPublic()).toFIDO(SSHSignature.webauthn_appdata(origin));
+        var s = Arrays.stream(SSHSignature.SigConf.values())
+                .filter(c -> c.sshsig.startsWith("webauthn-") && c.key.sshType.equals(identity.getSSHType()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unsupported key type: " + identity.getSSHType()));
+        var plain = Arrays.stream(SSHSignature.SigConf.values()).filter(c -> c.javasig.equals(s.javasig)).findFirst().orElseThrow();
         return signer(identity, data -> {
             var data2 = SSHSignature.dtbs_webauthn(data, origin, flags, counter);
-            var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ECDSA256, data2);
-            var pload = new SSHSignature.WebAuthnPayload((SSHSignature.ECDSAPayload) ss.payload(), flags, counter, origin, SSHSignature.webauthn_clientdata(data, origin), new byte[0]);
+            var ss = softsigner(kp.getPrivate(), plain, data2);
+            var pload = new SSHSignature.WebAuthnPayload(ss.payload(), flags, counter, origin, SSHSignature.webauthn_clientdata(data, origin), new byte[0]);
             return new SSHSignature(s.sshsig, pload);
         });
     }

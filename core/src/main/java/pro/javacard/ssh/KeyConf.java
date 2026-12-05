@@ -28,7 +28,10 @@ public enum KeyConf {
     MLDSA87("ssh-mldsa-87", List.of("ssh-mldsa-87-cert-v01@golang.org"), "ML-DSA-87", "2.16.840.1.101.3.4.3.19", 2592),
     RSA("ssh-rsa", "ssh-rsa-cert-v01@openssh.com"),
     FIDO_SECP256R1("sk-ecdsa-sha2-nistp256@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", SECP256R1),
-    FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519);
+    FIDO_SECP384R1("sk-ecdsa-sha2-nistp384@openssh.com", "sk-ecdsa-sha2-nistp384-cert-v01@openssh.com", SECP384R1),
+    FIDO_SECP521R1("sk-ecdsa-sha2-nistp521@hardssh.com", "sk-ecdsa-sha2-nistp521-cert-v01@hardssh.com", SECP521R1),
+    FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519),
+    FIDO_ED448("sk-ssh-ed448@hardssh.com", "sk-ssh-ed448-cert-v01@hardssh.com", ED448);
 
     // The key type inside a security key type; null for the others
     public final KeyConf plain;
