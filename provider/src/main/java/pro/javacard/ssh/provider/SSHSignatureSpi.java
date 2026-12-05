@@ -10,6 +10,7 @@ import pro.javacard.ssh.agent.messages.SignResponse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.security.*;
 import java.security.spec.AlgorithmParameterSpec;
@@ -121,13 +122,19 @@ public final class SSHSignatureSpi extends SignatureSpi {
             var r = SSHKeyStoreSpi.runCommand(keyref.socket, new SignRequest(keyref.identity, dtbs, flags));
             var code = AgentMessage.identify(r);
             if (code == AgentMessage.SSH_AGENT_SIGN_RESPONSE) {
-                var p = SignResponse.fromByteBuffer(r);
-                return p.getSignature();
+                var sig = SignResponse.fromByteBuffer(r).getSignature();
+                var expected = nativeAlgos.contains(algorithm) ? algorithm : SSHSignature.SigConf.fromSSH(algorithm).javasig;
+                if (!SSHSignature.SigConf.fromSSH(sig.type()).javasig.equals(expected)) {
+                    throw new SignatureException("Agent returned %s for %s".formatted(sig.type(), algorithm));
+                }
+                return sig;
             } else {
                 throw new SignatureException("Could not sign: " + AgentMessage.name(code));
             }
         } catch (IOException e) {
             throw new SignatureException("Can not transmit sign request: " + e.getMessage(), e);
+        } catch (IllegalArgumentException | BufferUnderflowException e) {
+            throw new SignatureException("Invalid sign response: " + e.getMessage(), e);
         }
     }
 
@@ -159,7 +166,7 @@ public final class SSHSignatureSpi extends SignatureSpi {
         try {
             var sig = SSHSignature.PARSER.fromByteBuffer(ByteBuffer.wrap(sigBytes));
             return sig.verify(bos.toByteArray(), sshpub);
-        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException e) {
+        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException | BufferUnderflowException e) {
             throw new SignatureException("Could not verify: " + e.getMessage(), e);
         } finally {
             reset();

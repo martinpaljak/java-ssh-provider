@@ -82,7 +82,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
     private static ECPublicKey ecdsa_bytes2pubkey(byte[] pubkey, KeyConf conf) {
         final var len = conf.curvelen;
         try {
-            if (pubkey[0] != 0x04) {
+            if (pubkey.length != 2 * len + 1 || pubkey[0] != 0x04) {
                 throw new IllegalArgumentException("Invalid EC public key format");
             }
             // get public key

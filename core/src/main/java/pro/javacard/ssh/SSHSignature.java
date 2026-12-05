@@ -294,6 +294,9 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         } catch (IllegalArgumentException e) {
             throw new InvalidKeyException("Unsupported key type: " + key);
         }
+        if (SigConf.fromSSH(type).key != KeyConf.fromSSH(sshkey.getSSHType())) {
+            throw new InvalidKeyException("%s signature with %s key".formatted(type, sshkey.getSSHType()));
+        }
         log.info("Verifying %s with %s".formatted(type, sshkey));
 
         var dtbv = switch (payload) {

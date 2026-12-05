@@ -56,7 +56,7 @@ public final class Helpers {
     }
 
     public static <K, V> K reverse(Map<K, V> map, V value) {
-        return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow();
+        return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new IllegalArgumentException("No mapping for " + value));
     }
 
     public static EdECPublicKey ed25519_bytes2pubkey(byte[] bytes) {

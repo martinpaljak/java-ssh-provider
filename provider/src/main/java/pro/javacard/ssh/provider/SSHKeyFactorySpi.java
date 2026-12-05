@@ -17,12 +17,7 @@ public class SSHKeyFactorySpi extends KeyFactorySpi {
     @Override
     protected PublicKey engineGeneratePublic(KeySpec keySpec) throws InvalidKeySpecException {
         if (keySpec instanceof EncodedKeySpec blob) {
-            var i = SSHIdentity.fromByteBuffer(ByteBuffer.wrap(blob.getEncoded())).getKey();
-            if (i.isKey()) {
-                return i;
-            } else {
-                throw new InvalidKeySpecException("Not a valid public key");
-            }
+            return SSHIdentity.fromByteBuffer(ByteBuffer.wrap(blob.getEncoded())).asKey().orElseThrow(() -> new InvalidKeySpecException("Not a valid public key"));
         }
         throw new InvalidKeySpecException("Unsupported key spec");
     }

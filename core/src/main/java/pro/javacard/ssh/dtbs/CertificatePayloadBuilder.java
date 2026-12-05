@@ -53,6 +53,9 @@ public final class CertificatePayloadBuilder {
     }
 
     public CertificatePayloadBuilder serial(BigInteger serial) {
+        if (serial.signum() < 0 || serial.bitLength() > 64) {
+            throw new IllegalArgumentException("Serial must fit in 64 bits: " + serial);
+        }
         this.serial = serial;
         return this;
     }

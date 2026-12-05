@@ -6,6 +6,7 @@ import pro.javacard.ssh.openssh.SSHPatternMatcher;
 import pro.javacard.ssh.utils.SSHSerializable;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.util.List;
 
@@ -30,7 +31,7 @@ public sealed interface DTBSPayload<T> extends SSHSerializable<T> permits Certif
                 if (payload != null) {
                     return payload;
                 }
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException | BufferUnderflowException e) {
                 // Ignore
             } finally {
                 buffer.position(position); // Reset buffer position

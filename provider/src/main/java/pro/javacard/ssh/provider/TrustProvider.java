@@ -29,16 +29,16 @@ public final class TrustProvider {
         var cert = who.getPayload();
 
 
-        if (cert.notAfter().isAfter(when) || cert.notBefore().isBefore(when)) {
+        if (when.isBefore(cert.notBefore()) || !when.isBefore(cert.notAfter())) {
             return false;
         }
         var entries = allowedSigners.getConfig().entries()
                 .filter(e -> e.getOption(SSHAllowedSigners.Option.ValidAfter.class)
-                        .map(t -> !when.isAfter(t.timestamp().toInstant()) && cert.notBefore().isBefore(t.timestamp().toInstant()))
+                        .map(t -> !when.isBefore(t.timestamp().toInstant()) && !cert.notBefore().isBefore(t.timestamp().toInstant()))
                         .orElse(true))
                 .filter(e -> e.getOption(SSHAllowedSigners.Option.ValidBefore.class)
                         // A Ca validity can be shortened, which will make this check fail
-                        .map(t -> (t.timestamp().toInstant().isAfter(when) && cert.notAfter().isAfter(t.timestamp().toInstant())))
+                        .map(t -> (t.timestamp().toInstant().isAfter(when) && t.timestamp().toInstant().isAfter(cert.notBefore())))
                         .orElse(true))
                 .filter(e -> e.getOption(SSHAllowedSigners.Option.Namespaces.class)
                         .map(ns -> SSHPatternMatcher.matches(namespace, ns.values()))

@@ -45,14 +45,22 @@ public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPubl
         }
     }
 
+    // The most critical options, extensions or principals a certificate can have; parsing fails above it.
+    public static final int MAX_ENTRIES = 32;
+
     static Map<String, byte[]> parse_options(ByteBuffer buffer) {
         var options = new LinkedHashMap<String, byte[]>();
 
-        for (var i = 0; i < 20 && buffer.hasRemaining(); i++) {
+        while (buffer.hasRemaining()) {
+            if (options.size() == MAX_ENTRIES) {
+                throw new IllegalArgumentException("More than %d options".formatted(MAX_ENTRIES));
+            }
             var k = SSHWireFormat.get_safe_string(buffer);
             var v = SSHWireFormat.get_bytes(buffer);
             log.finer("Extension %s=%s".formatted(k, Helpers.toHex(v)));
-            options.put(k, v);
+            if (options.put(k, v) != null) {
+                throw new IllegalArgumentException("Duplicate option: " + k);
+            }
         }
         return options;
     }
@@ -73,12 +81,13 @@ public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPubl
         int cert_type = buffer.getInt();
         var key_id = SSHWireFormat.get_string(buffer);
 
-        var principals_len = buffer.getInt();
-        var principals_end = buffer.position() + principals_len;
+        var principals_buffer = ByteBuffer.wrap(SSHWireFormat.get_bytes(buffer));
         List<String> principals = new ArrayList<>();
-        while (buffer.position() < principals_end) {
-            var principal = SSHWireFormat.get_string(buffer);
-            principals.add(principal);
+        while (principals_buffer.hasRemaining()) {
+            if (principals.size() == MAX_ENTRIES) {
+                throw new IllegalArgumentException("More than %d principals".formatted(MAX_ENTRIES));
+            }
+            principals.add(SSHWireFormat.get_string(principals_buffer));
         }
 
         var after = buffer.getLong();

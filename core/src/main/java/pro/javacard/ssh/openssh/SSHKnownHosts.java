@@ -197,10 +197,6 @@ public final class SSHKnownHosts {
                 }).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    public Set<String> reverseHostNames(SSHIdentity identity) {
-        return Set.of("NOTIMPLEMENTED");
-    }
-
     public LinedConfigFile<HostsFileEntry> getConfig() {
         return config;
     }

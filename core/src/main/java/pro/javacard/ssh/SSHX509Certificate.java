@@ -64,6 +64,9 @@ public final class SSHX509Certificate extends X509Certificate implements SSHIden
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             var x509 = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(der));
+            if (!SSHPublicKey.fromJavaKey(x509.getPublicKey()).getSSHType().equals(x509cert2ssheky.get(type))) {
+                throw new IllegalArgumentException("Certificate key does not match " + type);
+            }
             return new SSHX509Certificate(type, x509);
         } catch (CertificateException e) {
             throw new IllegalArgumentException(e);
@@ -92,11 +95,7 @@ public final class SSHX509Certificate extends X509Certificate implements SSHIden
 
     @Override
     public byte[] getHash() {
-        try {
-            return Helpers.sha256(x509.getEncoded());
-        } catch (CertificateEncodingException e) {
-            throw new RuntimeException(e);
-        }
+        return Helpers.sha256(toBytes());
     }
 
     @Override

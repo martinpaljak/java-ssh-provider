@@ -5,6 +5,7 @@ package pro.javacard.ssh.provider;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHIdentityWithComment;
+import pro.javacard.ssh.SSHOpaqueIdentity;
 import pro.javacard.ssh.agent.Sockets;
 import pro.javacard.ssh.agent.messages.*;
 
@@ -300,6 +301,10 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
 
         for (var container : all) {
             var identity = container.identity();
+            if (identity instanceof SSHOpaqueIdentity) {
+                log.warning("Skipping unknown identity type: " + identity.getSSHType());
+                continue;
+            }
             var priv = new SSHAgentPrivateKey(identity.getKey(), socket);
 
             if (identity.isCert()) {

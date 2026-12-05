@@ -9,6 +9,7 @@ import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.SSHSigner;
 import pro.javacard.ssh.openssh.SSHSIG;
 
+import java.nio.BufferUnderflowException;
 import java.security.*;
 import java.security.spec.AlgorithmParameterSpec;
 import java.util.concurrent.CompletableFuture;
@@ -182,7 +183,7 @@ public final class SSHSIGSignatureSpi extends SignatureSpi {
             }
 
             return sshsig.signature().verify(sshsig.dtbs(namespace, hash, digested), publicKey);
-        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException e) {
+        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException | BufferUnderflowException e) {
             throw new SignatureException("Could not verify: " + e.getMessage(), e);
         }
     }
