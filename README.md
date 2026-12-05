@@ -75,7 +75,8 @@ Assert.assertTrue(sig.verify(signature));
 
 ## Supported algorithms
 > [!NOTE]
-> Supported key types are Ed25519, Ed448, ECDSA, RSA and FIDO with Ed25519 and ECDSA. DSA keys are _actively rejected_.
+> Supported key types are Ed25519, Ed448, ECDSA, RSA, ML-DSA and FIDO with Ed25519 and ECDSA. DSA keys are _actively rejected_.
+> [Bouncy Castle](https://www.bouncycastle.org/java.html) on the class path is highly recommended, but not required: it adds ML-DSA to a JDK that lacks it (before Java 24).
 
 - KeyStore `SSH`
 - Signature `Ed25519` (sign, agent only)
@@ -85,6 +86,9 @@ Assert.assertTrue(sig.verify(signature));
 - Signature `SHA512withECDSA` (sign, agent only)
 - Signature `SHA256withRSA` (sign, agent only)
 - Signature `SHA512withRSA` (sign, agent only)
+- Signature `ML-DSA-44` (sign, agent only)
+- Signature `ML-DSA-65` (sign, agent only)
+- Signature `ML-DSA-87` (sign, agent only)
 - Signature `ssh-ed25519` (sign, verify)
 - Signature `ssh-ed448` (sign, verify)
 - Signature `ecdsa-sha2-nistp256` (sign, verify)
@@ -92,6 +96,9 @@ Assert.assertTrue(sig.verify(signature));
 - Signature `ecdsa-sha2-nistp521` (sign, verify)
 - Signature `rsa-sha2-256` (sign, verify)
 - Signature `rsa-sha2-512` (sign, verify)
+- Signature `ssh-mldsa-44` (sign, verify)
+- Signature `ssh-mldsa-65` (sign, verify)
+- Signature `ssh-mldsa-87` (sign, verify)
 - Signature `sk-ssh-ed25519@openssh.com` (sign (agent only), verify)
 - Signature `sk-ecdsa-sha2-nistp256@openssh.com` (sign (agent only), verify)
 - Signature `webauthn-sk-ecdsa-sha2-nistp256@openssh.com` (verify)

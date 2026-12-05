@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.utils;
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
+import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
@@ -45,6 +48,75 @@ public final class Helpers {
         buffer.get(d);
         buffer.reset();
         return "Next %d bytes: %s".formatted(n, toHex(d));
+    }
+
+    // BouncyCastle is optional: it is asked only for what the installed providers do not have
+    private static final class Fallback {
+        static final Provider PROVIDER = new BouncyCastleProvider();
+    }
+
+    private static Provider fallback(String algorithm) throws NoSuchAlgorithmException {
+        try {
+            return Fallback.PROVIDER;
+        } catch (LinkageError e) {
+            throw new NoSuchAlgorithmException("%s needs a newer Java or BouncyCastle on the class path".formatted(algorithm), e);
+        }
+    }
+
+    // DER TLV of the given tag over the concatenated content
+    public static byte[] der(int tag, byte[]... content) {
+        var value = concatenate(content);
+        var len = value.length;
+        if (len > 0xFFFF) {
+            throw new IllegalArgumentException("Too long for DER here: " + len);
+        }
+        var head = len < 0x80 ? new byte[]{(byte) tag, (byte) len}
+                : len < 0x100 ? new byte[]{(byte) tag, (byte) 0x81, (byte) len}
+                : new byte[]{(byte) tag, (byte) 0x82, (byte) (len >> 8), (byte) len};
+        return concatenate(head, value);
+    }
+
+    // DER of an object identifier given as dotted numbers
+    public static byte[] der_oid(String oid) {
+        var arcs = Arrays.stream(oid.split("\\.")).mapToLong(Long::parseLong).toArray();
+        var out = new ByteArrayOutputStream();
+        out.write((int) (arcs[0] * 40 + arcs[1]));
+        for (var i = 2; i < arcs.length; i++) {
+            var started = false;
+            for (var shift = 63; shift >= 0; shift -= 7) {
+                var group = (int) (arcs[i] >> shift & 0x7F);
+                if (group != 0 || started || shift == 0) {
+                    out.write(shift == 0 ? group : group | 0x80);
+                    started = true;
+                }
+            }
+        }
+        return der(0x06, out.toByteArray());
+    }
+
+    public static KeyFactory keyFactory(String algorithm) throws NoSuchAlgorithmException {
+        try {
+            return KeyFactory.getInstance(algorithm);
+        } catch (NoSuchAlgorithmException e) {
+            return KeyFactory.getInstance(algorithm, fallback(algorithm));
+        }
+    }
+
+    public static Signature signature(String algorithm, Key key) throws NoSuchAlgorithmException, InvalidKeyException {
+        try {
+            return init(Signature.getInstance(algorithm), key);
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            return init(Signature.getInstance(algorithm, fallback(algorithm)), key);
+        }
+    }
+
+    private static Signature init(Signature sig, Key key) throws InvalidKeyException {
+        if (key instanceof PrivateKey priv) {
+            sig.initSign(priv);
+        } else {
+            sig.initVerify((PublicKey) key);
+        }
+        return sig;
     }
 
     public static byte[] reverse(byte[] d) {

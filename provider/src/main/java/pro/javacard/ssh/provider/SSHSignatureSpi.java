@@ -7,6 +7,7 @@ import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.agent.messages.AgentMessage;
 import pro.javacard.ssh.agent.messages.SignRequest;
 import pro.javacard.ssh.agent.messages.SignResponse;
+import pro.javacard.ssh.utils.Helpers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -23,8 +24,8 @@ import static pro.javacard.ssh.SSHSignature.SigConf.*;
 public final class SSHSignatureSpi extends SignatureSpi {
     private static final Logger log = Logger.getLogger(SSHSignatureSpi.class.getName());
     static final Set<String> fidoAlgos = Set.of(FIDOED25519.sshsig, FIDOECDSA256.sshsig, WEBAUTHNECDSA256.sshsig);
-    static final Set<String> sshAlgos = Set.of(RSA256.sshsig, RSA512.sshsig, ECDSA256.sshsig, ECDSA384.sshsig, ECDSA521.sshsig, ED25519.sshsig, ED448.sshsig);
-    static final Set<String> nativeAlgos = Set.of(RSA256.javasig, RSA512.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, ED25519.javasig, ED448.javasig);
+    static final Set<String> sshAlgos = Set.of(RSA256.sshsig, RSA512.sshsig, ECDSA256.sshsig, ECDSA384.sshsig, ECDSA521.sshsig, ED25519.sshsig, ED448.sshsig, MLDSA44.sshsig, MLDSA65.sshsig, MLDSA87.sshsig);
+    static final Set<String> nativeAlgos = Set.of(RSA256.javasig, RSA512.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, ED25519.javasig, ED448.javasig, MLDSA44.javasig, MLDSA65.javasig, MLDSA87.javasig);
 
     enum State {
         UNINITIALIZED,
@@ -85,8 +86,7 @@ public final class SSHSignatureSpi extends SignatureSpi {
                 }
                 state = State.SIGN_SSH;
                 var sigconf = SSHSignature.SigConf.fromSSH(algorithm);
-                signature = Signature.getInstance(sigconf.javasig);
-                signature.initSign(privateKey);
+                signature = Helpers.signature(sigconf.javasig, privateKey);
             }
             bos = new ByteArrayOutputStream();
         } catch (NoSuchAlgorithmException e) {

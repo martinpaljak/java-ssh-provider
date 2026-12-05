@@ -179,6 +179,8 @@ public class TestProviderSSHSIG {
         kpg = KeyPairGenerator.getInstance("Ed25519");
         kp = kpg.generateKeyPair();
         testKeypairSSHSIG(kp, payload);
+
+        testKeypairSSHSIG(TestUtils.makeKeyPair("ML-DSA-65"), payload);
     }
 
     void testKeypairSSHSIG(KeyPair kp, byte[] payload) throws Exception {

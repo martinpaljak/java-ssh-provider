@@ -6,6 +6,7 @@ import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 import pro.javacard.ssh.SSHCertificate;
+import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSigner;
 import pro.javacard.ssh.dtbs.CertificatePayload;
@@ -14,6 +15,7 @@ import pro.javacard.ssh.testing.TestUtils;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -63,6 +65,13 @@ public class TestCertificates {
         Assert.expectThrows(IllegalArgumentException.class, () -> new CertificatePayloadBuilder().serial(BigInteger.TWO.pow(64)));
         //Assert.assertThrows(SignatureException.class, () -> cert.verify(fidoca));
 
+        var pqca = TestUtils.makeKeyPair("ML-DSA-65");
+        var pqpub = SSHPublicKey.fromJavaKey(pqca.getPublic());
+        var pqcert = builder.publicKey(pqpub).sign(SSHSigner.softsign(pqca)).get();
+        pqcert.verify(pqpub);
+        Assert.assertEquals(pqcert.getPublicKey(), pqpub);
+        Assert.assertTrue(pqcert.asString().startsWith("ssh-mldsa-65-cert-v01@golang.org "), pqcert.asString());
+        Assert.assertEquals(SSHIdentity.from(pqcert.asString()), pqcert);
         System.out.println(payload);
         System.out.println(cert.asString());
 

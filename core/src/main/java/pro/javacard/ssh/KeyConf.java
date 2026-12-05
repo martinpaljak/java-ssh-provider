@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh;
 
+import pro.javacard.ssh.utils.Helpers;
 import pro.javacard.ssh.utils.SSHSerializable;
 
 import java.security.Key;
@@ -22,6 +23,9 @@ public enum KeyConf {
     SECP521R1("ecdsa-sha2-nistp521", "ecdsa-sha2-nistp521-cert-v01@openssh.com", "secp521r1", "nistp521", 66),
     ED25519("ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com", "Ed25519", 32),
     ED448("ssh-ed448", null, "Ed448", 57),
+    MLDSA44("ssh-mldsa-44", List.of("ssh-mldsa-44-cert-v01@golang.org"), "ML-DSA-44", "2.16.840.1.101.3.4.3.17", 1312),
+    MLDSA65("ssh-mldsa-65", List.of("ssh-mldsa-65-cert-v01@golang.org"), "ML-DSA-65", "2.16.840.1.101.3.4.3.18", 1952),
+    MLDSA87("ssh-mldsa-87", List.of("ssh-mldsa-87-cert-v01@golang.org"), "ML-DSA-87", "2.16.840.1.101.3.4.3.19", 2592),
     RSA("ssh-rsa", "ssh-rsa-cert-v01@openssh.com"),
     FIDO_SECP256R1("sk-ecdsa-sha2-nistp256@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", SECP256R1),
     FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519);
@@ -36,9 +40,13 @@ public enum KeyConf {
     public final String javaCurve;
     public final String sshCurve;
     public final int curvelen;
+    public final String pqc;
+    public final int pqclen;
+    // DER of the AlgorithmIdentifier
+    final byte[] pqcoid;
 
     private KeyConf(KeyConf plain, String sshType, List<String> certTypes, Function<KeyConf, SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>>> parser,
-                    String javaCurve, String sshCurve, int curvelen) {
+                    String javaCurve, String sshCurve, int curvelen, String pqc, byte[] pqcoid, int pqclen) {
         this.plain = plain;
         this.sshType = sshType;
         this.certTypes = certTypes;
@@ -47,26 +55,34 @@ public enum KeyConf {
         this.javaCurve = javaCurve;
         this.sshCurve = sshCurve;
         this.curvelen = curvelen;
+        this.pqc = pqc;
+        this.pqcoid = pqcoid;
+        this.pqclen = pqclen;
     }
 
     // RSA.
     KeyConf(String sshType, String certType) {
-        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1);
+        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1, null, null, -1);
     }
 
     // ECDSA.
     KeyConf(String sshType, String certType, String javaCurve, String sshCurve, int curvelen) {
-        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen);
+        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen, null, null, -1);
     }
 
     // EdDSA.
     KeyConf(String sshType, String certType, String javaCurve, int curvelen) {
-        this(null, sshType, certType == null ? List.of() : List.of(certType), SSHPublicKey.SSHEdECPublicKey::parser, javaCurve, null, curvelen);
+        this(null, sshType, certType == null ? List.of() : List.of(certType), SSHPublicKey.SSHEdECPublicKey::parser, javaCurve, null, curvelen, null, null, -1);
+    }
+
+    // ML-DSA.
+    KeyConf(String sshType, List<String> certTypes, String pqc, String oid, int pqclen) {
+        this(null, sshType, certTypes, SSHPublicKey.SSHMLDSAPublicKey::parser, null, null, -1, pqc, Helpers.der(0x30, Helpers.der_oid(oid)), pqclen);
     }
 
     // The security key form of a key type.
     KeyConf(String sshType, String certType, KeyConf key) {
-        this(key, sshType, List.of(certType), c -> SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen);
+        this(key, sshType, List.of(certType), c -> SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen, key.pqc, key.pqcoid, key.pqclen);
     }
 
     // The security key form of this key type
@@ -113,7 +129,15 @@ public enum KeyConf {
             case RSAKey rsa -> RSA;
             case EdECKey ed -> fromCurve(ed.getParams().getName());
             case ECKey ecKey -> SSHPublicKey.detect_curve(ecKey);
-            default -> throw new IllegalArgumentException("Unsupported key type: " + key.getClass().getName());
+            default -> {
+                // The AlgorithmIdentifier is near the start of both X.509 and PKCS#8 encodings
+                var encoded = key.getEncoded() == null ? new byte[0] : key.getEncoded();
+                var head = Helpers.toHex(Arrays.copyOf(encoded, Math.min(encoded.length, 32)));
+                yield Arrays.stream(values())
+                        .filter(c -> c.plain == null && c.pqcoid != null && head.contains(Helpers.toHex(c.pqcoid)))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Unsupported key type: " + key.getClass().getName()));
+            }
         };
     }
 

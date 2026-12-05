@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh;
 
+import pro.javacard.ssh.utils.Helpers;
+
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
-import java.security.Signature;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
@@ -26,6 +27,9 @@ public interface SSHSigner {
             case SECP521R1 -> SSHSignature.SigConf.ECDSA521;
             case ED25519 -> SSHSignature.SigConf.ED25519;
             case ED448 -> SSHSignature.SigConf.ED448;
+            case MLDSA44 -> SSHSignature.SigConf.MLDSA44;
+            case MLDSA65 -> SSHSignature.SigConf.MLDSA65;
+            case MLDSA87 -> SSHSignature.SigConf.MLDSA87;
             default -> throw new IllegalArgumentException("Unsupported key type: " + k);
         };
 
@@ -89,8 +93,7 @@ public interface SSHSigner {
 
     private static SSHSignature softsigner(PrivateKey key, SSHSignature.SigConf s, byte[] data) {
         try {
-            var sig = Signature.getInstance(s.javasig);
-            sig.initSign(key);
+            var sig = Helpers.signature(s.javasig, key);
             sig.update(data);
             var sigbytes = sig.sign();
             var sshsig = SSHSignature.java2ssh(sigbytes, s.sshsig);

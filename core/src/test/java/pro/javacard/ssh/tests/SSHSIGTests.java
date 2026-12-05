@@ -5,6 +5,7 @@ package pro.javacard.ssh.tests;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 import pro.javacard.ssh.SSHIdentity;
+import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.SSHSigner;
 import pro.javacard.ssh.openssh.SSHSIG;
 import pro.javacard.ssh.testing.TestUtils;
@@ -32,7 +33,7 @@ public class SSHSIGTests {
         Assert.assertNull(Security.getProvider("SSH"));
 
         var message = "Hello SSHSIG".getBytes(StandardCharsets.UTF_8);
-        for (var algo : new String[]{"Ed25519", "Ed448", "secp256r1"}) {
+        for (var algo : new String[]{"Ed25519", "Ed448", "secp256r1", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}) {
             var kp = TestUtils.makeKeyPair(algo);
             var signer = SSHSigner.softsign(kp);
             for (var hash : SSHSIG.Hash.values()) {
@@ -81,5 +82,21 @@ public class SSHSIGTests {
             }
         }
         Assert.assertEquals(count, 6);
+    }
+
+    @Test
+    public void testMLDSA() throws Exception {
+        var message = "gossher ml-dsa test vector\n".getBytes(StandardCharsets.UTF_8);
+        for (var name : new String[]{"mldsa44", "mldsa65", "mldsa87"}) {
+            var line = TestUtils.resourceString("/mldsa/" + name + ".pub").trim();
+            var pubkey = SSHIdentity.from(line);
+            Assert.assertEquals(pubkey.real().asString(), line.substring(0, line.lastIndexOf(' ')), name);
+
+            var sig = SSHSIG.from(TestUtils.resourceString("/mldsa/" + name + ".sig"));
+            Assert.assertEquals(SSHSIG.from(sig.toArmored()).toBytes(), sig.toBytes(), name);
+            Assert.assertEquals(sig.verify(NS, sig.hash_algorithm(), message).getKey(), pubkey.getKey(), name);
+            Assert.expectThrows(SignatureException.class, () -> sig.verify(NS, sig.hash_algorithm(), new byte[1]));
+            Assert.expectThrows(SignatureException.class, () -> sig.verify("git", sig.hash_algorithm(), message));
+        }
     }
 }

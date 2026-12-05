@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.testing;
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -9,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.interfaces.ECPrivateKey;
 import java.security.spec.ECGenParameterSpec;
@@ -41,6 +44,15 @@ public final class TestUtils {
                 case "Ed25519":
                 case "Ed448":
                     kpg = KeyPairGenerator.getInstance(algorithm);
+                    return kpg.generateKeyPair();
+                case "ML-DSA-44":
+                case "ML-DSA-65":
+                case "ML-DSA-87":
+                    try {
+                        kpg = KeyPairGenerator.getInstance(algorithm);
+                    } catch (NoSuchAlgorithmException e) {
+                        kpg = KeyPairGenerator.getInstance(algorithm, new BouncyCastleProvider());
+                    }
                     return kpg.generateKeyPair();
                 default:
                     throw new IllegalArgumentException("Unknown algorithm: " + algorithm);

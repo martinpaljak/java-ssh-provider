@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 module pro.javacard.ssh {
     requires transitive java.logging;
+    requires static org.bouncycastle.provider;
 
     exports pro.javacard.ssh;
     exports pro.javacard.ssh.agent.messages;

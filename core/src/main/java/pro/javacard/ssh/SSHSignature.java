@@ -32,6 +32,9 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         ECDSA521("ecdsa-sha2-nistp521", ECDSAPayload.PARSER, "SHA512withECDSA", KeyConf.SECP521R1),
         RSA256("rsa-sha2-256", RawPayload.PARSER, "SHA256withRSA", KeyConf.RSA),
         RSA512("rsa-sha2-512", RawPayload.PARSER, "SHA512withRSA", KeyConf.RSA),
+        MLDSA44("ssh-mldsa-44", RawPayload.PARSER, "ML-DSA-44", KeyConf.MLDSA44),
+        MLDSA65("ssh-mldsa-65", RawPayload.PARSER, "ML-DSA-65", KeyConf.MLDSA65),
+        MLDSA87("ssh-mldsa-87", RawPayload.PARSER, "ML-DSA-87", KeyConf.MLDSA87),
         // FIDO signature types overlay the SSH signature types
         FIDOED25519("sk-ssh-ed25519@openssh.com", Form.FIDO, ED25519),
         FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", Form.FIDO, ECDSA256),
@@ -89,7 +92,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
 
         public static boolean isNative(String javasig) {
-            return Set.of(ED25519.javasig, ED448.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, RSA256.javasig, RSA512.javasig).contains(javasig);
+            return Set.of(ED25519.javasig, ED448.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, RSA256.javasig, RSA512.javasig, MLDSA44.javasig, MLDSA65.javasig, MLDSA87.javasig).contains(javasig);
         }
     }
 
@@ -324,9 +327,8 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             default -> message;
         };
 
-        var sig = Signature.getInstance(SigConf.fromSSH(type).javasig);
         // This avoids the otherwise given warning of lossy FIDO conversion
-        sig.initVerify(sshkey.getContainer().pub());
+        var sig = Helpers.signature(SigConf.fromSSH(type).javasig, sshkey.getContainer().pub());
         sig.update(dtbv);
         return sig.verify(payload.toNative());
     }
@@ -337,7 +339,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             bin.ssh_string(type);
             var sig = SigConf.fromSSH(type);
             switch (sig) {
-                case ED25519, ED448, RSA256, RSA512 -> bin.ssh_bytes(signature);
+                case ED25519, ED448, RSA256, RSA512, MLDSA44, MLDSA65, MLDSA87 -> bin.ssh_bytes(signature);
                 case ECDSA256, ECDSA384, ECDSA521 -> {
                     try (var tmp = SSHWireFormat.create()) {
                         var clen = sig.key.curvelen;

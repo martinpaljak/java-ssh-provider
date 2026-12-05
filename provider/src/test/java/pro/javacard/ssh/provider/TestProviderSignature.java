@@ -8,6 +8,7 @@ import org.testng.annotations.Test;
 import pro.javacard.ssh.KeyConf;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSignature;
+import pro.javacard.ssh.openssh.SSHSIG;
 import pro.javacard.ssh.testing.TestUtils;
 
 import java.math.BigInteger;
@@ -195,6 +196,17 @@ public class TestProviderSignature {
         testKeyPair(kp, SSHSignature.SigConf.ED25519);
         testKeyPair(makeKeyPair("Ed448"), SSHSignature.SigConf.fromSSH("ssh-ed448"));
 
+        var message = "gossher ml-dsa test vector\n".getBytes(StandardCharsets.UTF_8);
+        for (var name : List.of("44", "65", "87")) {
+            var sshsig = SSHSIG.from(TestUtils.resourceString("/mldsa/mldsa%s.sig".formatted(name)));
+            var hash = sshsig.hash_algorithm();
+            var verify = Signature.getInstance("ssh-mldsa-" + name);
+            Assert.assertEquals(verify.getProvider().getName(), "SSHProvider");
+            verify.initVerify(sshsig.signer().getKey());
+            verify.update(sshsig.dtbs("file", hash, hash.digest().digest(message)));
+            Assert.assertTrue(verify.verify(sshsig.signature().toBytes()), name);
+            testKeyPair(TestUtils.makeKeyPair("ML-DSA-" + name), SSHSignature.SigConf.valueOf("MLDSA" + name));
+        }
     }
 
 }
