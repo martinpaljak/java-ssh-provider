@@ -39,7 +39,7 @@ public final class TestUtils {
                     kpg.initialize(new ECGenParameterSpec(algorithm));
                     return kpg.generateKeyPair();
                 case "Ed25519":
-                    kpg = KeyPairGenerator.getInstance("Ed25519");
+                    kpg = KeyPairGenerator.getInstance(algorithm);
                     return kpg.generateKeyPair();
                 default:
                     throw new IllegalArgumentException("Unknown algorithm: " + algorithm);

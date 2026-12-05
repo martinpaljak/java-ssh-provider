@@ -5,7 +5,6 @@ package pro.javacard.ssh.utils;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
-import java.security.interfaces.EdECPublicKey;
 import java.security.spec.*;
 import java.util.Arrays;
 import java.util.Base64;
@@ -57,21 +56,6 @@ public final class Helpers {
 
     public static <K, V> K reverse(Map<K, V> map, V value) {
         return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new IllegalArgumentException("No mapping for " + value));
-    }
-
-    public static EdECPublicKey ed25519_bytes2pubkey(byte[] bytes) {
-        // RCF 8032 5.1.2 and 5.1.3
-        try {
-            var kf = KeyFactory.getInstance("EdDSA");
-            var xOdd = (bytes[bytes.length - 1] & 0x80) == 0x80;
-            bytes[bytes.length - 1] &= 0x7F; // mask out the high bit
-            var y = new BigInteger(1, reverse(bytes));
-            var paramSpec = new NamedParameterSpec("Ed25519");
-            var pubSpec = new EdECPublicKeySpec(paramSpec, new EdECPoint(xOdd, y));
-            return (EdECPublicKey) kf.generatePublic(pubSpec);
-        } catch (GeneralSecurityException e) {
-            throw new RuntimeException("Can not handle ed25519");
-        }
     }
 
     public static ECParameterSpec getCurveParams(String stdName) {

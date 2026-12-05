@@ -12,6 +12,7 @@ import java.io.StringWriter;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
@@ -93,6 +94,25 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
         }
     }
 
+    private static EdECPublicKey edec_bytes2pubkey(String curve, int len, byte[] bytes) {
+        // RCF 8032 5.1.2 and 5.1.3
+        if (bytes.length != len) {
+            throw new IllegalArgumentException("Invalid %s public key length: %d".formatted(curve, bytes.length));
+        }
+        try {
+            var kf = KeyFactory.getInstance("EdDSA");
+            var xOdd = (bytes[bytes.length - 1] & 0x80) == 0x80;
+            var le = bytes.clone();
+            le[le.length - 1] &= 0x7F; // mask out the high bit
+            var y = new BigInteger(1, Helpers.reverse(le));
+            var paramSpec = new NamedParameterSpec(curve);
+            var pubSpec = new EdECPublicKeySpec(paramSpec, new EdECPoint(xOdd, y));
+            return (EdECPublicKey) kf.generatePublic(pubSpec);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalArgumentException("Invalid %s public key".formatted(curve), e);
+        }
+    }
+
     public record SSHECPublicKey(ECPublicKey pub, KeyConf curve) implements PublicKeyContainer<SSHECPublicKey> {
         public static final Parser<SSHECPublicKey> PARSER = src -> {
             var curve = SSHWireFormat.get_safe_string(src);
@@ -122,15 +142,13 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
     }
 
     public record SSHEdECPublicKey(EdECPublicKey pub) implements PublicKeyContainer<SSHEdECPublicKey> {
-        public static final Parser<SSHEdECPublicKey> PARSER = src -> {
-            var key = SSHWireFormat.get_bytes(src);
-            var pub = Helpers.ed25519_bytes2pubkey(key);
-            return new SSHEdECPublicKey(pub);
-        };
+        public static Parser<SSHEdECPublicKey> parser(KeyConf conf) {
+            return src -> new SSHEdECPublicKey(edec_bytes2pubkey(conf.javaCurve, conf.curvelen, SSHWireFormat.get_bytes(src)));
+        }
 
         @Override
         public byte[] toBytes() {
-            var y = Helpers.reverse(pub.getPoint().getY().toByteArray());
+            var y = Helpers.reverse(Helpers.leftpad(pub.getPoint().getY().toByteArray(), KeyConf.forKey(pub).curvelen));
             if (pub.getPoint().isXOdd()) {
                 y[y.length - 1] |= (byte) 0x80;
             }
@@ -212,7 +230,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
                 yield new SSHPublicKey(conf.sshType, new SSHECPublicKey(ecpub, conf));
             }
             case EdECPublicKey edpub -> {
-                yield new SSHPublicKey(KeyConf.ED25519.sshType, new SSHEdECPublicKey(edpub));
+                yield new SSHPublicKey(KeyConf.forKey(edpub).sshType, new SSHEdECPublicKey(edpub));
             }
             case RSAPublicKey rsapub -> {
                 yield new SSHPublicKey(KeyConf.RSA.sshType, new SSHRSAPublicKey(rsapub));
@@ -234,7 +252,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
                 }
                 yield new SSHPublicKey(type, new SSHFIDOPublicKey(fidopub.key, bytes));
             }
-            case SSHEdECPublicKey edpub ->
+            case SSHEdECPublicKey edpub when KeyConf.forKey(edpub.pub()) == KeyConf.ED25519 ->
                     new SSHPublicKey(KeyConf.FIDO_ED25519.sshType, new SSHFIDOPublicKey(edpub, bytes));
             case SSHECPublicKey(ECPublicKey pub, KeyConf curve) -> {
                 if (curve.equals(KeyConf.SECP256R1)) {
