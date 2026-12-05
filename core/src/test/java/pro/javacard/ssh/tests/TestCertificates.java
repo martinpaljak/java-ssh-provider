@@ -14,7 +14,9 @@ import pro.javacard.ssh.testing.TestUtils;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -44,16 +46,29 @@ public class TestCertificates {
                 .before(Instant.now().plusSeconds(3600))
                 .options(Map.of("force-command", "echo 'Hello, world!'".getBytes()));
 
+        for (var i = 0; i < 30; i++) {
+            builder.addExtension("extension-%02d@example.com".formatted(i), new byte[0]);
+        }
         var payload = builder.build(fidoca);
         var reparsed = CertificatePayload.PARSER.fromBytes(payload.dtbs());
         Assert.assertEquals(payload, reparsed);
+        Assert.assertEquals(reparsed.extensions().size(), 30);
         //var certfu = builder.sign(SSHSigner.softsign_webauthn(ca, "https://example.com", (byte) 0, 0));
         var certfu = builder.sign(SSHSigner.softsign_fido(ca, "example.com".getBytes(StandardCharsets.US_ASCII), (byte) 0x05, 0));
         //var certfu = builder.sign(SSHSigner.softsign(ca));
         var cert = certfu.get();
         cert.verify(fidoca);
+        Assert.assertTrue(cert.valid(Clock.fixed(payload.notBefore(), ZoneOffset.UTC)));
+        Assert.assertFalse(cert.valid(Clock.fixed(payload.notAfter(), ZoneOffset.UTC)));
+        Assert.expectThrows(IllegalArgumentException.class, () -> new CertificatePayloadBuilder().serial(BigInteger.TWO.pow(64)));
         //Assert.assertThrows(SignatureException.class, () -> cert.verify(fidoca));
+
         System.out.println(payload);
         System.out.println(cert.asString());
+
+        for (var i = 30; i <= CertificatePayload.MAX_ENTRIES; i++) {
+            builder.addExtension("extension-%02d@example.com".formatted(i), new byte[0]);
+        }
+        Assert.expectThrows(IllegalArgumentException.class, () -> CertificatePayload.PARSER.fromBytes(builder.build(fidoca).dtbs()));
     }
 }

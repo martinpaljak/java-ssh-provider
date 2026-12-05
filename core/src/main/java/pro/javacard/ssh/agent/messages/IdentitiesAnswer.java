@@ -10,8 +10,10 @@ import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.logging.Logger;
 
 public final class IdentitiesAnswer extends AgentMessage<IdentitiesAnswer> {
+    private static final Logger log = Logger.getLogger(IdentitiesAnswer.class.getName());
 
     private static final int MAX_IDENTITIES = 100;
     private final Set<SSHIdentityWithComment<?>> identities;
@@ -36,8 +38,11 @@ public final class IdentitiesAnswer extends AgentMessage<IdentitiesAnswer> {
             var key = SSHWireFormat.get_bytes(buffer);
             var comment = SSHWireFormat.get_string(buffer);
 
-            var pub = SSHIdentity.fromByteBuffer(ByteBuffer.wrap(key));
-            identities.add(pub.withComment(comment));
+            try {
+                identities.add(SSHIdentity.fromByteBuffer(ByteBuffer.wrap(key)).withComment(comment));
+            } catch (IllegalArgumentException e) {
+                log.warning("Skipping identity: " + e.getMessage());
+            }
         }
         return new IdentitiesAnswer(identities);
     }

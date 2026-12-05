@@ -121,7 +121,7 @@ public final class SSHCertificate extends Certificate implements SSHIdentity, Pu
     public boolean valid(Clock clock) {
         var now = clock.instant().getEpochSecond();
         log.finest("now: %d before: %d after: %d".formatted(now, payload.before(), payload.after()));
-        return payload.after() <= now && (payload.before() == -1 || now <= payload.before());
+        return payload.after() <= now && (payload.before() == -1 || now < payload.before());
     }
 
     // From java.security.cert.Certificate

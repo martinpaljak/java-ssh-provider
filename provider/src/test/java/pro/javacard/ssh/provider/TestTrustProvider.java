@@ -5,6 +5,12 @@ package pro.javacard.ssh.provider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testng.Assert;
+import pro.javacard.ssh.SSHCertificate;
+import pro.javacard.ssh.SSHPublicKey;
+import pro.javacard.ssh.SSHSigner;
+import pro.javacard.ssh.dtbs.CertificatePayloadBuilder;
+import pro.javacard.ssh.openssh.SSHSIG;
+import pro.javacard.ssh.testing.TestUtils;
 import org.testng.annotations.Test;
 import pro.javacard.ssh.openssh.SSHAllowedSigners;
 
@@ -46,5 +52,24 @@ public class TestTrustProvider {
 
         who = trust.whoCan("r:root@google.com", atDate("2021-01-01").minusSeconds(1));
         Assert.assertEquals(who.size(), 0);
+
+        var ca = TestUtils.makeKeyPair("secp256r1");
+        var user = TestUtils.makeKeyPair("Ed25519");
+        var cert = new CertificatePayloadBuilder()
+                .publicKey(SSHPublicKey.fromJavaKey(user.getPublic()))
+                .certType(SSHCertificate.Type.USER)
+                .id("fine")
+                .addPrincipal("u:fine@host.example.com")
+                .after(atDate("2022-01-01"))
+                .before(atDate("2024-01-01"))
+                .sign(SSHSigner.softsign(ca)).get();
+        var line = "u:fine@*.example.com namespaces=\"r:root@*\",valid-before=\"20251231Z\",valid-after=\"20210101Z\",cert-authority " + SSHPublicKey.fromJavaKey(ca.getPublic()).asString();
+        var catrust = new TrustProvider(SSHAllowedSigners.parse(line));
+        var sig = SSHSIG.sign(SSHSigner.signer(cert, data -> SSHSigner.softsign(user).sign(data).join()), "r:root@x", SSHSIG.Hash.SHA512, new byte[1]).get();
+        Assert.assertTrue(catrust.can(sig, "r:root@x", atDate("2023-01-01")));
+        Assert.assertFalse(catrust.can(sig, "r:root@x", atDate("2024-01-01")));
+        Assert.assertFalse(catrust.can(sig, "r:root@x", atDate("2021-06-01")));
+        Assert.assertFalse(catrust.can(sig, "other", atDate("2023-01-01")));
+        Assert.assertFalse(trust.can(sig, "r:root@x", atDate("2023-01-01")));
     }
 }

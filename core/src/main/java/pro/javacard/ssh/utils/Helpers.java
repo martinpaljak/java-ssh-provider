@@ -56,7 +56,7 @@ public final class Helpers {
     }
 
     public static <K, V> K reverse(Map<K, V> map, V value) {
-        return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow();
+        return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new IllegalArgumentException("No mapping for " + value));
     }
 
     public static EdECPublicKey ed25519_bytes2pubkey(byte[] bytes) {
@@ -157,6 +157,12 @@ public final class Helpers {
         }
         byte[] r = get_der_bigint(buffer);
         byte[] s = get_der_bigint(buffer);
+        if (buffer.hasRemaining()) {
+            throw new IllegalArgumentException("Trailing bytes after r and s");
+        }
+        if (r.length > componentLen || s.length > componentLen) {
+            throw new IllegalArgumentException("r or s is longer than %d bytes".formatted(componentLen));
+        }
         return concatenate(leftpad(r, componentLen), leftpad(s, componentLen));
     }
 

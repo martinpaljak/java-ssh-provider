@@ -121,13 +121,24 @@ public final class SSHSignatureSpi extends SignatureSpi {
             var r = SSHKeyStoreSpi.runCommand(keyref.socket, new SignRequest(keyref.identity, dtbs, flags));
             var code = AgentMessage.identify(r);
             if (code == AgentMessage.SSH_AGENT_SIGN_RESPONSE) {
-                var p = SignResponse.fromByteBuffer(r);
-                return p.getSignature();
+                var sig = SignResponse.fromByteBuffer(r).getSignature();
+                // The agent must answer with the requested type. A security key may answer as sk-* or webauthn-sk-*.
+                var conf = SSHSignature.SigConf.fromSSH(sig.type());
+                var fido = SSHSignature.SigConf.isFIDO(sig.type());
+                var matches = nativeAlgos.contains(algorithm)
+                        ? !fido && conf.javasig.equals(algorithm)
+                        : sig.type().equals(algorithm) || fido && conf.key == SSHSignature.SigConf.fromSSH(algorithm).key;
+                if (!matches) {
+                    throw new SignatureException("Agent returned %s for %s".formatted(sig.type(), algorithm));
+                }
+                return sig;
             } else {
                 throw new SignatureException("Could not sign: " + AgentMessage.name(code));
             }
         } catch (IOException e) {
             throw new SignatureException("Can not transmit sign request: " + e.getMessage(), e);
+        } catch (IllegalArgumentException e) {
+            throw new SignatureException("Invalid sign response: " + e.getMessage(), e);
         }
     }
 

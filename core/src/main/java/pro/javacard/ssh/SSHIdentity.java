@@ -69,6 +69,9 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
             var key = Base64.getDecoder().decode(matcher.group(2));
             var buffer = ByteBuffer.wrap(key);
             var identity = fromByteBuffer(buffer);
+            if (!identity.getSSHType().equals(matcher.group(1))) {
+                throw new IllegalArgumentException("mismatching key type: %s vs %s".formatted(matcher.group(1), identity.getSSHType()));
+            }
             if (matcher.groupCount() > 2) {
                 return identity.withComment(matcher.group(3));
             } else {
