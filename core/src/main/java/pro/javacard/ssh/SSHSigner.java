@@ -25,6 +25,7 @@ public interface SSHSigner {
             case SECP384R1 -> SSHSignature.SigConf.ECDSA384;
             case SECP521R1 -> SSHSignature.SigConf.ECDSA521;
             case ED25519 -> SSHSignature.SigConf.ED25519;
+            case ED448 -> SSHSignature.SigConf.ED448;
             default -> throw new IllegalArgumentException("Unsupported key type: " + k);
         };
 

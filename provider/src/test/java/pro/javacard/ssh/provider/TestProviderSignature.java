@@ -193,6 +193,7 @@ public class TestProviderSignature {
         kpg = KeyPairGenerator.getInstance("Ed25519");
         kp = kpg.generateKeyPair();
         testKeyPair(kp, SSHSignature.SigConf.ED25519);
+        testKeyPair(makeKeyPair("Ed448"), SSHSignature.SigConf.fromSSH("ssh-ed448"));
 
     }
 

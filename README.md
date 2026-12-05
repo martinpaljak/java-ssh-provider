@@ -75,16 +75,18 @@ Assert.assertTrue(sig.verify(signature));
 
 ## Supported algorithms
 > [!NOTE]
-> Supported key types are Ed25519, ECDSA, RSA and FIDO with Ed25519 and ECDSA. DSA keys are _actively rejected_.
+> Supported key types are Ed25519, Ed448, ECDSA, RSA and FIDO with Ed25519 and ECDSA. DSA keys are _actively rejected_.
 
 - KeyStore `SSH`
 - Signature `Ed25519` (sign, agent only)
+- Signature `Ed448` (sign, agent only)
 - Signature `SHA256withECDSA` (sign, agent only)
 - Signature `SHA384withECDSA` (sign, agent only)
 - Signature `SHA512withECDSA` (sign, agent only)
 - Signature `SHA256withRSA` (sign, agent only)
 - Signature `SHA512withRSA` (sign, agent only)
 - Signature `ssh-ed25519` (sign, verify)
+- Signature `ssh-ed448` (sign, verify)
 - Signature `ecdsa-sha2-nistp256` (sign, verify)
 - Signature `ecdsa-sha2-nistp384` (sign, verify)
 - Signature `ecdsa-sha2-nistp521` (sign, verify)

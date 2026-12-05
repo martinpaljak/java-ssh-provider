@@ -32,7 +32,7 @@ public class SSHSIGTests {
         Assert.assertNull(Security.getProvider("SSH"));
 
         var message = "Hello SSHSIG".getBytes(StandardCharsets.UTF_8);
-        for (var algo : new String[]{"Ed25519", "secp256r1"}) {
+        for (var algo : new String[]{"Ed25519", "Ed448", "secp256r1"}) {
             var kp = TestUtils.makeKeyPair(algo);
             var signer = SSHSigner.softsign(kp);
             for (var hash : SSHSIG.Hash.values()) {

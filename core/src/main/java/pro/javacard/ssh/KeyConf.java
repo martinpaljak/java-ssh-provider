@@ -9,7 +9,9 @@ import java.security.interfaces.ECKey;
 import java.security.interfaces.EdECKey;
 import java.security.interfaces.RSAKey;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 // Utility class for various key and certificate type mappings and lookups
@@ -18,7 +20,8 @@ public enum KeyConf {
     SECP256R1("ecdsa-sha2-nistp256", "ecdsa-sha2-nistp256-cert-v01@openssh.com", "secp256r1", "nistp256", 32),
     SECP384R1("ecdsa-sha2-nistp384", "ecdsa-sha2-nistp384-cert-v01@openssh.com", "secp384r1", "nistp384", 48),
     SECP521R1("ecdsa-sha2-nistp521", "ecdsa-sha2-nistp521-cert-v01@openssh.com", "secp521r1", "nistp521", 66),
-    ED25519("ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com", SSHPublicKey.SSHEdECPublicKey.PARSER),
+    ED25519("ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com", "Ed25519", 32),
+    ED448("ssh-ed448", null, "Ed448", 57),
     RSA("ssh-rsa", "ssh-rsa-cert-v01@openssh.com"),
     FIDO_SECP256R1("sk-ecdsa-sha2-nistp256@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", SECP256R1),
     FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519);
@@ -27,17 +30,20 @@ public enum KeyConf {
     public final KeyConf plain;
     public final String sshType;
     public final String certType;
+    public final List<String> certTypes;
 
     public final SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>> parser;
     public final String javaCurve;
     public final String sshCurve;
     public final int curvelen;
 
-    private KeyConf(KeyConf plain, String sshType, String certType, SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>> parser, String javaCurve, String sshCurve, int curvelen) {
+    private KeyConf(KeyConf plain, String sshType, List<String> certTypes, Function<KeyConf, SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>>> parser,
+                    String javaCurve, String sshCurve, int curvelen) {
         this.plain = plain;
         this.sshType = sshType;
-        this.certType = certType;
-        this.parser = parser;
+        this.certTypes = certTypes;
+        this.certType = certTypes.isEmpty() ? null : certTypes.getFirst();
+        this.parser = parser.apply(this);
         this.javaCurve = javaCurve;
         this.sshCurve = sshCurve;
         this.curvelen = curvelen;
@@ -45,22 +51,22 @@ public enum KeyConf {
 
     // RSA.
     KeyConf(String sshType, String certType) {
-        this(null, sshType, certType, SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1);
+        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1);
     }
 
     // ECDSA.
     KeyConf(String sshType, String certType, String javaCurve, String sshCurve, int curvelen) {
-        this(null, sshType, certType, SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen);
+        this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen);
     }
 
     // EdDSA.
-    KeyConf(String sshType, String certType, SSHSerializable.Parser<SSHPublicKey.SSHEdECPublicKey> parser) {
-        this(null, sshType, certType, parser, null, null, -1);
+    KeyConf(String sshType, String certType, String javaCurve, int curvelen) {
+        this(null, sshType, certType == null ? List.of() : List.of(certType), SSHPublicKey.SSHEdECPublicKey::parser, javaCurve, null, curvelen);
     }
 
     // The security key form of a key type.
     KeyConf(String sshType, String certType, KeyConf key) {
-        this(key, sshType, certType, SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen);
+        this(key, sshType, List.of(certType), c -> SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen);
     }
 
     // The security key form of this key type
@@ -95,8 +101,9 @@ public enum KeyConf {
                 ));
 
         cert = Arrays.stream(values())
-                .collect(Collectors.toUnmodifiableMap(conf -> conf.certType,
-                        conf -> conf,
+                .flatMap(conf -> conf.certTypes.stream().map(type -> Map.entry(type, conf)))
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                        Map.Entry::getValue,
                         (existing, replacement) -> existing  // Handle duplicates by keeping existing value
                 ));
     }
@@ -104,7 +111,7 @@ public enum KeyConf {
     public static KeyConf forKey(Key key) {
         return switch (key) {
             case RSAKey rsa -> RSA;
-            case EdECKey ed -> ED25519;
+            case EdECKey ed -> fromCurve(ed.getParams().getName());
             case ECKey ecKey -> SSHPublicKey.detect_curve(ecKey);
             default -> throw new IllegalArgumentException("Unsupported key type: " + key.getClass().getName());
         };
@@ -112,6 +119,10 @@ public enum KeyConf {
 
     public static KeyConf fromSSH(String type) {
         return require(sshtype.get(type), "Unknown SSH public key type: " + type);
+    }
+
+    public static KeyConf fromCurve(String curve) {
+        return Arrays.stream(values()).filter(c -> c.plain == null && curve.equals(c.javaCurve)).findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown curve: " + curve));
     }
 
     public static KeyConf fromSSHCurve(String curve) {

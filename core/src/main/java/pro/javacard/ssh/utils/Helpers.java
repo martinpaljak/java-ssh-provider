@@ -59,18 +59,21 @@ public final class Helpers {
         return map.entrySet().stream().filter(e -> e.getValue().equals(value)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new IllegalArgumentException("No mapping for " + value));
     }
 
-    public static EdECPublicKey ed25519_bytes2pubkey(byte[] bytes) {
+    public static EdECPublicKey edec_bytes2pubkey(String curve, int len, byte[] bytes) {
         // RCF 8032 5.1.2 and 5.1.3
+        if (bytes.length != len) {
+            throw new IllegalArgumentException("Invalid %s public key length: %d".formatted(curve, bytes.length));
+        }
         try {
             var kf = KeyFactory.getInstance("EdDSA");
             var xOdd = (bytes[bytes.length - 1] & 0x80) == 0x80;
             bytes[bytes.length - 1] &= 0x7F; // mask out the high bit
             var y = new BigInteger(1, reverse(bytes));
-            var paramSpec = new NamedParameterSpec("Ed25519");
+            var paramSpec = new NamedParameterSpec(curve);
             var pubSpec = new EdECPublicKeySpec(paramSpec, new EdECPoint(xOdd, y));
             return (EdECPublicKey) kf.generatePublic(pubSpec);
         } catch (GeneralSecurityException e) {
-            throw new RuntimeException("Can not handle ed25519");
+            throw new IllegalArgumentException("Invalid %s public key".formatted(curve), e);
         }
     }
 

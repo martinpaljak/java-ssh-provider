@@ -26,6 +26,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
     @SuppressWarnings("ImmutableEnumChecker")
     public enum SigConf {
         ED25519("ssh-ed25519", RawPayload.PARSER, "Ed25519", KeyConf.ED25519),
+        ED448("ssh-ed448", RawPayload.PARSER, "Ed448", KeyConf.ED448),
         ECDSA256("ecdsa-sha2-nistp256", ECDSAPayload.PARSER, "SHA256withECDSA", KeyConf.SECP256R1),
         ECDSA384("ecdsa-sha2-nistp384", ECDSAPayload.PARSER, "SHA384withECDSA", KeyConf.SECP384R1),
         ECDSA521("ecdsa-sha2-nistp521", ECDSAPayload.PARSER, "SHA512withECDSA", KeyConf.SECP521R1),
@@ -88,7 +89,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
 
         public static boolean isNative(String javasig) {
-            return Set.of(ED25519.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, RSA256.javasig, RSA512.javasig).contains(javasig);
+            return Set.of(ED25519.javasig, ED448.javasig, ECDSA256.javasig, ECDSA384.javasig, ECDSA521.javasig, RSA256.javasig, RSA512.javasig).contains(javasig);
         }
     }
 
@@ -336,7 +337,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             bin.ssh_string(type);
             var sig = SigConf.fromSSH(type);
             switch (sig) {
-                case ED25519, RSA256, RSA512 -> bin.ssh_bytes(signature);
+                case ED25519, ED448, RSA256, RSA512 -> bin.ssh_bytes(signature);
                 case ECDSA256, ECDSA384, ECDSA521 -> {
                     try (var tmp = SSHWireFormat.create()) {
                         var clen = sig.key.curvelen;
