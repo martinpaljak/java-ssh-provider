@@ -106,7 +106,7 @@ public class SSHSIGTests {
     @Test
     public void testWebAuthn() throws Exception {
         var message = "java-ssh-provider webauthn test vector\n".getBytes(StandardCharsets.UTF_8);
-        for (var name : new String[]{"es384", "eddsa"}) {
+        for (var name : new String[]{"es384", "eddsa", "mldsa44", "mldsa65", "mldsa87"}) {
             var key = SSHIdentity.from(TestUtils.resourceString("/webauthn/" + name + ".pub").trim()).getKey();
             var bytes = Base64.getDecoder().decode(TestUtils.resourceString("/webauthn/" + name + ".sig").trim());
             var sig = SSHSignature.PARSER.fromBytes(bytes);
@@ -114,7 +114,7 @@ public class SSHSIGTests {
             Assert.assertTrue(sig.verify(message, key), "YubiKey 6.0.0 " + name);
         }
 
-        for (var algo : new String[]{"secp256r1", "secp384r1", "secp521r1", "Ed25519", "Ed448"}) {
+        for (var algo : new String[]{"secp256r1", "secp384r1", "secp521r1", "Ed25519", "Ed448", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}) {
             var signer = SSHSigner.softsign_webauthn(TestUtils.makeKeyPair(algo), "https://example.com", 5, 42);
             var key = signer.identity().getKey();
             Assert.assertEquals(SSHIdentity.from(key.toBytes()), key, algo);

@@ -31,7 +31,10 @@ public enum KeyConf {
     FIDO_SECP384R1("sk-ecdsa-sha2-nistp384@openssh.com", "sk-ecdsa-sha2-nistp384-cert-v01@openssh.com", SECP384R1),
     FIDO_SECP521R1("sk-ecdsa-sha2-nistp521@hardssh.com", "sk-ecdsa-sha2-nistp521-cert-v01@hardssh.com", SECP521R1),
     FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519),
-    FIDO_ED448("sk-ssh-ed448@hardssh.com", "sk-ssh-ed448-cert-v01@hardssh.com", ED448);
+    FIDO_ED448("sk-ssh-ed448@hardssh.com", "sk-ssh-ed448-cert-v01@hardssh.com", ED448),
+    FIDO_MLDSA44("sk-ssh-mldsa-44@hardssh.com", "sk-ssh-mldsa-44-cert-v01@hardssh.com", MLDSA44),
+    FIDO_MLDSA65("sk-ssh-mldsa-65@hardssh.com", "sk-ssh-mldsa-65-cert-v01@hardssh.com", MLDSA65),
+    FIDO_MLDSA87("sk-ssh-mldsa-87@hardssh.com", "sk-ssh-mldsa-87-cert-v01@hardssh.com", MLDSA87);
 
     // The key type inside a security key type; null for the others
     public final KeyConf plain;

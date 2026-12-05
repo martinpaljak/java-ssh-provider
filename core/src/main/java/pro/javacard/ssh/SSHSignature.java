@@ -43,7 +43,10 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         WEBAUTHNECDSA384("webauthn-sk-ecdsa-sha2-nistp384@openssh.com", Form.WEBAUTHN, ECDSA384),
         WEBAUTHNECDSA521("webauthn-sk-ecdsa-sha2-nistp521@hardssh.com", Form.WEBAUTHN, ECDSA521),
         WEBAUTHNED25519("webauthn-sk-ssh-ed25519@openssh.com", Form.WEBAUTHN, ED25519),
-        WEBAUTHNED448("webauthn-sk-ssh-ed448@hardssh.com", Form.WEBAUTHN, ED448);
+        WEBAUTHNED448("webauthn-sk-ssh-ed448@hardssh.com", Form.WEBAUTHN, ED448),
+        WEBAUTHNMLDSA44("webauthn-sk-ssh-mldsa-44@hardssh.com", Form.WEBAUTHN, MLDSA44),
+        WEBAUTHNMLDSA65("webauthn-sk-ssh-mldsa-65@hardssh.com", Form.WEBAUTHN, MLDSA65),
+        WEBAUTHNMLDSA87("webauthn-sk-ssh-mldsa-87@hardssh.com", Form.WEBAUTHN, MLDSA87);
 
         // How a security key signature wraps the plain signature of its key type
         public enum Form {PLAIN, FIDO, WEBAUTHN}

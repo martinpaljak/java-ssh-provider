@@ -106,6 +106,9 @@ Assert.assertTrue(sig.verify(signature));
 - Signature `webauthn-sk-ecdsa-sha2-nistp521@hardssh.com` (verify)
 - Signature `webauthn-sk-ssh-ed25519@openssh.com` (verify)
 - Signature `webauthn-sk-ssh-ed448@hardssh.com` (verify)
+- Signature `webauthn-sk-ssh-mldsa-44@hardssh.com` (verify)
+- Signature `webauthn-sk-ssh-mldsa-65@hardssh.com` (verify)
+- Signature `webauthn-sk-ssh-mldsa-87@hardssh.com` (verify)
 - Signature `SSHSIG` (sign, verify)
 - CertificateFactory `SSH`
 - KeyFactory `SSH`
