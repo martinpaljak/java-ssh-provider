@@ -68,7 +68,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
     }
 
     // Encapsulates a Java public key with (de)serialization capability
-    public sealed interface PublicKeyContainer<T> extends SSHSerializable<T> permits SSHECPublicKey, SSHEdECPublicKey, SSHRSAPublicKey, SSHFIDOPublicKey {
+    public sealed interface PublicKeyContainer<T> extends SSHSerializable<T> permits SSHECPublicKey, SSHEdECPublicKey, SSHMLDSAPublicKey, SSHRSAPublicKey, SSHFIDOPublicKey {
         PublicKey pub();
 
         String algorithm();
@@ -161,6 +161,37 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
         }
     }
 
+    public record SSHMLDSAPublicKey(PublicKey pub, KeyConf conf) implements PublicKeyContainer<SSHMLDSAPublicKey> {
+        public static Parser<SSHMLDSAPublicKey> parser(KeyConf conf) {
+            return src -> {
+                var bytes = SSHWireFormat.get_bytes(src);
+                if (bytes.length != conf.pqclen) {
+                    throw new IllegalArgumentException("Invalid %s public key length: %d".formatted(conf.pqc, bytes.length));
+                }
+                try {
+                    var spki = new X509EncodedKeySpec(Helpers.der(0x30, conf.pqcoid, Helpers.der(0x03, new byte[1], bytes)));
+                    return new SSHMLDSAPublicKey(Helpers.keyFactory(conf.pqc).generatePublic(spki), conf);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IllegalArgumentException(e.getMessage(), e);
+                } catch (InvalidKeySpecException e) {
+                    throw new IllegalArgumentException(conf.pqc + " key error", e);
+                }
+            };
+        }
+
+        @Override
+        public byte[] toBytes() {
+            // The key is the content of the BIT STRING that ends the X.509 encoding
+            var encoded = pub.getEncoded();
+            return SSHWireFormat.bytes(Arrays.copyOfRange(encoded, encoded.length - conf.pqclen, encoded.length));
+        }
+
+        @Override
+        public String algorithm() {
+            return conf.pqc;
+        }
+    }
+
     public record SSHRSAPublicKey(RSAPublicKey pub) implements PublicKeyContainer<SSHRSAPublicKey> {
         public static final Parser<SSHRSAPublicKey> PARSER = src -> {
             try {
@@ -235,7 +266,10 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
             case RSAPublicKey rsapub -> {
                 yield new SSHPublicKey(KeyConf.RSA.sshType, new SSHRSAPublicKey(rsapub));
             }
-            default -> throw new IllegalArgumentException("Unsupported key type: " + publicKey.getClass().getName());
+            default -> {
+                var conf = KeyConf.forKey(publicKey);
+                yield new SSHPublicKey(conf.sshType, new SSHMLDSAPublicKey(publicKey, conf));
+            }
         };
     }
 

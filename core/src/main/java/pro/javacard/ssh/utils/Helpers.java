@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.utils;
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
@@ -44,6 +46,66 @@ public final class Helpers {
         buffer.get(d);
         buffer.reset();
         return "Next %d bytes: %s".formatted(n, toHex(d));
+    }
+
+    // BouncyCastle is optional: it is asked only for what the installed providers do not have
+    private static final class Fallback {
+        static final Provider PROVIDER = new BouncyCastleProvider();
+    }
+
+    private static Provider fallback(String algorithm) throws NoSuchAlgorithmException {
+        try {
+            return Fallback.PROVIDER;
+        } catch (LinkageError e) {
+            throw new NoSuchAlgorithmException("%s needs a newer Java or BouncyCastle on the class path".formatted(algorithm), e);
+        }
+    }
+
+    // DER TLV of the given tag over the concatenated content
+    public static byte[] der(int tag, byte[]... content) {
+        var value = concatenate(content);
+        var len = value.length;
+        if (len > 0xFFFF) {
+            throw new IllegalArgumentException("Too long for DER here: " + len);
+        }
+        var head = len < 0x80 ? new byte[]{(byte) tag, (byte) len}
+                : len < 0x100 ? new byte[]{(byte) tag, (byte) 0x81, (byte) len}
+                : new byte[]{(byte) tag, (byte) 0x82, (byte) (len >> 8), (byte) len};
+        return concatenate(head, value);
+    }
+
+    public static KeyFactory keyFactory(String algorithm) throws NoSuchAlgorithmException {
+        try {
+            return KeyFactory.getInstance(algorithm);
+        } catch (NoSuchAlgorithmException e) {
+            return KeyFactory.getInstance(algorithm, fallback(algorithm));
+        }
+    }
+
+    public static Signature signature(String algorithm, Key key) throws NoSuchAlgorithmException, InvalidKeyException {
+        try {
+            return init(Signature.getInstance(algorithm), key);
+        } catch (NoSuchAlgorithmException e) {
+            return init(Signature.getInstance(algorithm, fallback(algorithm)), key);
+        } catch (InvalidKeyException e) {
+            // The key may be of the fallback provider. Without it, the first error stands.
+            final Provider provider;
+            try {
+                provider = fallback(algorithm);
+            } catch (NoSuchAlgorithmException none) {
+                throw e;
+            }
+            return init(Signature.getInstance(algorithm, provider), key);
+        }
+    }
+
+    private static Signature init(Signature sig, Key key) throws InvalidKeyException {
+        switch (key) {
+            case PrivateKey priv -> sig.initSign(priv);
+            case PublicKey pub -> sig.initVerify(pub);
+            default -> throw new InvalidKeyException("Not a public or private key: " + key.getClass().getName());
+        }
+        return sig;
     }
 
     // BEGIN line, base64 of data in lines of 64 characters as in PEM (RFC 7468), END line; each line ends with \n
@@ -163,11 +225,43 @@ public final class Helpers {
             return b1;
         }
 
-        // Only support single-byte long form (0x81)
-        if (b1 != 0x81) {
-            throw new IllegalArgumentException("Only single-byte long form DER length supported");
+        // Long form of one or two bytes (0x81, 0x82)
+        var len = switch (b1) {
+            case 0x81 -> SSHWireFormat.get_byte(buffer) & 0xFF;
+            case 0x82 -> (SSHWireFormat.get_byte(buffer) & 0xFF) << 8 | (SSHWireFormat.get_byte(buffer) & 0xFF);
+            default -> throw new IllegalArgumentException("Only one and two byte long form DER length supported");
+        };
+        if (len < (b1 == 0x81 ? 0x80 : 0x100)) {
+            throw new IllegalArgumentException("DER length is not in the shortest form");
         }
-        return SSHWireFormat.get_byte(buffer) & 0xFF;
+        return len;
+    }
+
+    // The DER of the AlgorithmIdentifier of an encoded key:
+    // the first element of SubjectPublicKeyInfo (X.509), the one after the version in PrivateKeyInfo (PKCS#8)
+    public static byte[] der_algorithm(Key key) {
+        var encoded = key.getEncoded();
+        var pkcs8 = "PKCS#8".equals(key.getFormat());
+        if (encoded == null || !(pkcs8 || "X.509".equals(key.getFormat()))) {
+            throw new IllegalArgumentException("Key has no X.509 or PKCS#8 encoding: " + key.getClass().getName());
+        }
+        var buffer = ByteBuffer.wrap(encoded);
+        if (SSHWireFormat.get_byte(buffer) != 0x30) {
+            throw new IllegalArgumentException("Expected SEQUENCE tag");
+        }
+        get_der_len(buffer);
+        if (pkcs8) {
+            if (SSHWireFormat.get_byte(buffer) != 0x02) {
+                throw new IllegalArgumentException("Expected INTEGER tag");
+            }
+            SSHWireFormat.get_fixed(buffer, get_der_len(buffer));
+        }
+        var start = buffer.position();
+        if (SSHWireFormat.get_byte(buffer) != 0x30) {
+            throw new IllegalArgumentException("Expected SEQUENCE tag");
+        }
+        SSHWireFormat.get_fixed(buffer, get_der_len(buffer));
+        return Arrays.copyOfRange(encoded, start, buffer.position());
     }
 
     private static byte[] get_der_bigint(ByteBuffer buffer) {
