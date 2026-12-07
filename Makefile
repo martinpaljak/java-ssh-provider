@@ -1,6 +1,6 @@
 # NOTE: this makefile is not intended for general use
-TZ = UTC
-export TZ
+export TZ := UTC
+export LC_ALL := C.UTF-8
 
 JAVA_HOME = /Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home
 export JAVA_HOME
@@ -24,3 +24,6 @@ soft:
 
 maven:
 	./mvnw clean install
+
+reuse:
+	reuse --no-multiprocessing lint

@@ -42,6 +42,7 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     "provider/src/test/resources/openssh-testdata/**",
+    "core/src/test/resources/openssh-testdata/**",
     "core/src/test/resources/pro/javacard/ssh/tests/openssh_known_hosts.txt",
 ]
 precedence = "override"

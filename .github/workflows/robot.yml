@@ -6,9 +6,7 @@ on:
     branches:
       - main
       - next
-  pull_request:
-    branches:
-      - main
+      - wip
 
 concurrency:
   group: robot
@@ -50,7 +48,7 @@ jobs:
         run: ./mvnw -B -U deploy -Dmaven.deploy.skip=${{ env.PUBLISH != 'true' }}
       - name: Release
         if: env.PUBLISH == 'true' && startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3.0.3
+        uses: softprops/action-gh-release@v3.0.5
         with:
           files: |
             provider/target/sshprovider.jar

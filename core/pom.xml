@@ -7,13 +7,18 @@
     <parent>
         <groupId>pro.javacard</groupId>
         <artifactId>java-ssh-provider</artifactId>
-        <version>26.09.05-SNAPSHOT</version>
+        <version>26.12.07-SNAPSHOT</version>
     </parent>
 
     <artifactId>ssh-core</artifactId>
     <name>SSH core library</name>
 
     <dependencies>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>

@@ -6,7 +6,7 @@
 
     <groupId>pro.javacard</groupId>
     <artifactId>java-ssh-provider</artifactId>
-    <version>26.09.05-SNAPSHOT</version>
+    <version>26.12.07-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Java SSH Provider</name>
     <url>https://github.com/martinpaljak/java-ssh-provider</url>
@@ -14,7 +14,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <project.build.outputTimestamp>2026-09-05T15:04:19Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-07T00:02:25Z</project.build.outputTimestamp>
         <maven.compiler.release>21</maven.compiler.release>
     </properties>
     <organization>
@@ -37,19 +37,10 @@
             <url>m2ssh://mvn@mvn.javacard.pro</url>
         </repository>
     </distributionManagement>
-    <!-- TODO: point at /public/ once m2ssh is released -->
     <pluginRepositories>
         <pluginRepository>
-            <id>javacard-pro-snapshots</id>
-            <url>https://mvn.javacard.pro/public-snapshots/</url>
-            <snapshots>
-                <enabled>true</enabled>
-                <updatePolicy>interval:60</updatePolicy>
-                <checksumPolicy>fail</checksumPolicy>
-            </snapshots>
-            <releases>
-                <enabled>false</enabled>
-            </releases>
+            <id>javacard-pro</id>
+            <url>https://mvn.javacard.pro/public/</url>
         </pluginRepository>
     </pluginRepositories>
     <modules>
@@ -59,14 +50,19 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.87</version>
+            </dependency>
+            <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-simple</artifactId>
-                <version>2.0.19</version>
+                <version>2.0.20</version>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>jul-to-slf4j</artifactId>
-                <version>2.0.19</version>
+                <version>2.0.20</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
@@ -81,7 +77,7 @@
             <extension>
                 <groupId>pro.javacard.maven</groupId>
                 <artifactId>m2ssh</artifactId>
-                <version>26.08.28-SNAPSHOT</version>
+                <version>26.09.07</version>
             </extension>
         </extensions>
         <pluginManagement>
@@ -104,7 +100,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.6.0</version>
+                    <version>3.6.1</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -114,12 +110,12 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-install-plugin</artifactId>
-                    <version>3.1.4</version>
+                    <version>3.2.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-deploy-plugin</artifactId>
-                    <version>3.1.4</version>
+                    <version>3.2.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -129,7 +125,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-enforcer-plugin</artifactId>
-                    <version>3.6.3</version>
+                    <version>3.7.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -139,7 +135,7 @@
                 <plugin>
                     <groupId>org.jacoco</groupId>
                     <artifactId>jacoco-maven-plugin</artifactId>
-                    <version>0.8.15</version>
+                    <version>0.8.16</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -149,7 +145,7 @@
                 <plugin>
                     <groupId>com.github.spotbugs</groupId>
                     <artifactId>spotbugs-maven-plugin</artifactId>
-                    <version>4.10.4.1</version>
+                    <version>4.10.5.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.openrewrite.maven</groupId>
@@ -203,7 +199,7 @@
                         <configuration>
                             <rules>
                                 <requireMavenVersion>
-                                    <version>[3.9.16,)</version>
+                                    <version>[3.10.2,)</version>
                                 </requireMavenVersion>
                                 <requireJavaVersion>
                                     <version>[21,)</version>
