@@ -162,6 +162,28 @@ public final class Helpers {
         return nv;
     }
 
+    // ESP padding (RFC 4303), also used in OpenSSH private key files: bytes 1, 2, 3, ... up to a whole block
+    public static byte[] pad_esp(byte[] data, int block) {
+        var padded = Arrays.copyOf(data, data.length + Math.floorMod(-data.length, block));
+        for (var i = data.length; i < padded.length; i++) {
+            padded[i] = (byte) (i - data.length + 1);
+        }
+        return padded;
+    }
+
+    // Removes the last n bytes when they are the padding 1, 2, ... n
+    public static byte[] unpad_esp(byte[] data, int block) {
+        if (data.length % block != 0) {
+            throw new IllegalArgumentException("Length is not a multiple of " + block);
+        }
+        var n = data.length == 0 ? 0 : data[data.length - 1] & 0xFF;
+        if (n < 1 || n >= block) {
+            return data;
+        }
+        var content = Arrays.copyOf(data, data.length - n);
+        return Arrays.equals(pad_esp(content, block), data) ? content : data;
+    }
+
     public static String toHex(ByteBuffer buffer) {
         var d = new byte[buffer.limit()];
         buffer.get(0, d);
