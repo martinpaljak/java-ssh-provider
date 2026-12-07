@@ -92,8 +92,19 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
         return MAGIC.clone();
     }
 
-    // Standard MIME encoder would use \r\n, but we want to use \n
-    private static final Base64.Encoder base64 = Base64.getMimeEncoder(76, new byte[]{'\n'});
+    // The line length of OpenSSH armored files (sshsig.c and sshkey.c).
+    // Base64.getMimeEncoder rounds the length down to a multiple of 4, so it can not write 70.
+    private static final int ARMOR_WIDTH = 70;
+
+    // BEGIN line, base64 of data in lines of 70 characters, END line; each line ends with \n
+    static String armor(String begin, byte[] data, String end) {
+        var b64 = Base64.getEncoder().encodeToString(data);
+        var out = new StringBuilder(begin).append('\n');
+        for (var i = 0; i < b64.length(); i += ARMOR_WIDTH) {
+            out.append(b64, i, Math.min(b64.length(), i + ARMOR_WIDTH)).append('\n');
+        }
+        return out.append(end).append('\n').toString();
+    }
 
     private static final String BEGIN = "-----BEGIN SSH SIGNATURE-----";
     private static final String END = "-----END SSH SIGNATURE-----";
@@ -115,7 +126,7 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
     }
 
     public static String toArmored(byte[] signature) {
-        return String.join("\n", BEGIN, base64.encodeToString(signature), END);
+        return armor(BEGIN, signature, END);
     }
 
     public String toArmored() {
