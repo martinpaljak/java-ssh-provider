@@ -6,19 +6,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.testng.Assert;
-import org.testng.SkipException;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
-import org.testng.util.Strings;
+import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSignature;
+import pro.javacard.ssh.SSHSigner;
+import pro.javacard.ssh.dtbs.CertificatePayloadBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+
+import static pro.javacard.ssh.testing.TestUtils.makeKeyPair;
 
 public class TestProviderKeyStore {
     static {
@@ -29,15 +35,31 @@ public class TestProviderKeyStore {
 
     private static final Logger log = LoggerFactory.getLogger(TestProviderKeyStore.class);
 
-    static boolean run_agent_crypto() {
-        return System.getenv("YAUSA_TEST") != null;
-    }
+    private static final SSHSigner p256 = SSHSigner.softsign(makeKeyPair("secp256r1"));
+    private TestAgent agent;
 
     @BeforeClass
-    public void checkAgent() {
-        if (Strings.isNullOrEmpty(System.getenv("SSH_AUTH_SOCK"))) {
-            throw new SkipException("No $SSH_AUTH_SOCK");
+    public void startAgent() throws Exception {
+        var signers = new ArrayList<SSHSigner>(List.of(p256, SSHSigner.softsign(makeKeyPair("RSA"))));
+        for (var algo : List.of("secp256r1", "secp384r1", "secp521r1", "Ed25519", "Ed448", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")) {
+            signers.add(SSHSigner.softsign(makeKeyPair(algo)));
+            signers.add(SSHSigner.softsign_webauthn(makeKeyPair(algo), "https://example.com", 5, 42));
+            signers.add(SSHSigner.softsign_fido(makeKeyPair(algo), "ssh:".getBytes(StandardCharsets.UTF_8), 5, 42));
         }
+        var cert = new CertificatePayloadBuilder()
+                .publicKey(p256.identity().getKey())
+                .certType(SSHCertificate.Type.USER)
+                .id("test")
+                .sign(signers.get(1)).get();
+        signers.add(SSHSigner.signer(cert, data -> p256.sign(data).join()));
+        agent = new TestAgent(signers);
+        System.setProperty(SSHKeyStoreSpi.SOCKET_PROPERTY, agent.socket.toString());
+    }
+
+    @AfterClass
+    public void stopAgent() throws Exception {
+        System.clearProperty(SSHKeyStoreSpi.SOCKET_PROPERTY);
+        agent.close();
     }
 
     @Test
@@ -56,8 +78,7 @@ public class TestProviderKeyStore {
 
         log.info("Keystore size: {}", ks.size());
 
-        var aliases = Map.of("ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLh2w1Q8jfitWPTzUwINX71d5KGEkvFXrN3G/G7+mxLgSBBhBYenX0sl+I6GAfBt/CsOCRsTIwKykb/CGZchtiY= yausa-test@secretive.sisalik.local", "SHA256:ZX2HY96jlguBWyXYk4591X8xL6YU5TnywM30nqJuYMU",
-                "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBMU5Gbxjfp/3rjztwBKYoaWuCfUPoewEqLT5e2nbZxA5yfzctlmo4sVx6kx42LWzr5O9I0NvETv0kQRThezn0/Y= yausa-test@secretive.winter.local", "SHA256:OJgQl1REdFwXEfNfCddEkx/uldUjsAyFpMy1VpUXUy4");
+        var aliases = Map.of(p256.identity().asString(), p256.identity().getFingerprint());
 
         var payload = "Hello, world!".getBytes(StandardCharsets.UTF_8);
         Assert.assertNull(ks.getEntry("nonexistent", null));
@@ -100,8 +121,6 @@ public class TestProviderKeyStore {
                 verify.initVerify(keypair.publicKey());
                 verify.update(payload);
                 Assert.assertTrue(verify.verify(result2), "Provider SSH verification failed");
-            } else if (entry == null) {
-                log.info("Known agent key not found: {}", kse.getValue());
             } else {
                 Assert.fail("Invalid entry type: " + entry.getClass().getSimpleName());
             }
@@ -150,7 +169,7 @@ public class TestProviderKeyStore {
             log.info("Native signature: " + nativesignaturetype);
             log.info("SSH signature: " + signaturetype);
 
-            if (run_agent_crypto()) {
+            if (!SSHSignature.SigConf.isFIDO(signaturetype)) {
                 // test native sign
                 var s = Signature.getInstance(nativesignaturetype, SSHProvider.NAME);
                 Assert.assertEquals(s.getProvider().getName(), SSHProvider.NAME);
@@ -163,19 +182,19 @@ public class TestProviderKeyStore {
                 verify.initVerify(((SSHPublicKey) keypair.publicKey()).getJavaKey());
                 verify.update(payload);
                 Assert.assertTrue(verify.verify(result), "Native verification failed");
-
-                // test ssh sign
-                s = Signature.getInstance(signaturetype);
-                s.initSign(key);
-                s.update(payload);
-                var result2 = s.sign();
-
-                // Verify via provider
-                verify = Signature.getInstance(signaturetype);
-                verify.initVerify(keypair.publicKey());
-                verify.update(payload);
-                Assert.assertTrue(verify.verify(result2), "Provider SSH verification failed");
             }
+
+            // test ssh sign
+            var s = Signature.getInstance(signaturetype);
+            s.initSign(key);
+            s.update(payload);
+            var result2 = s.sign();
+
+            // Verify via provider
+            var verify = Signature.getInstance(signaturetype);
+            verify.initVerify(keypair.publicKey());
+            verify.update(payload);
+            Assert.assertTrue(verify.verify(result2), "Provider SSH verification failed");
         } else if (entry instanceof KeyStore.PrivateKeyEntry pk) {
             log.info("Certificate entry: " + pk.getCertificate());
             // We can only have one certificate in chain
@@ -188,21 +207,19 @@ public class TestProviderKeyStore {
 
             // Make SSHSIG
 
-            if (run_agent_crypto()) {
-                log.info("Generating signature...");
-                var sshsig = Signature.getInstance("SSHSIG");
-                // FIXME - we want the full identity there.
-                sshsig.setParameter(new SSHSIGSigningParameters(pk.getCertificate().getPublicKey(), "file"));
-                sshsig.initSign(pk.getPrivateKey());
-                sshsig.update(payload);
-                var signature = sshsig.sign();
+            log.info("Generating signature...");
+            var sshsig = Signature.getInstance("SSHSIG");
+            // FIXME - we want the full identity there.
+            sshsig.setParameter(new SSHSIGSigningParameters(pk.getCertificate().getPublicKey(), "file"));
+            sshsig.initSign(pk.getPrivateKey());
+            sshsig.update(payload);
+            var signature = sshsig.sign();
 
-                System.err.println("Verifying signature...");
-                sshsig.setParameter(new SSHSIGVerificationParameters("file"));
-                sshsig.initVerify(pk.getCertificate().getPublicKey());
-                sshsig.update(payload);
-                Assert.assertTrue(sshsig.verify(signature));
-            }
+            System.err.println("Verifying signature...");
+            sshsig.setParameter(new SSHSIGVerificationParameters("file"));
+            sshsig.initVerify(pk.getCertificate().getPublicKey());
+            sshsig.update(payload);
+            Assert.assertTrue(sshsig.verify(signature));
         } else {
             Assert.fail("Invalid entry type: " + entry.getClass().getSimpleName());
         }

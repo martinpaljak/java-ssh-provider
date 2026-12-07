@@ -6,7 +6,6 @@ import pro.javacard.ssh.utils.Helpers;
 import pro.javacard.ssh.utils.SSHSerializable;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.URI;
@@ -39,6 +38,12 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         // FIDO signature types overlay the SSH signature types
         FIDOED25519("sk-ssh-ed25519@openssh.com", Form.FIDO, ED25519),
         FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", Form.FIDO, ECDSA256),
+        FIDOECDSA384("sk-ecdsa-sha2-nistp384@openssh.com", Form.FIDO, ECDSA384),
+        FIDOECDSA521("sk-ecdsa-sha2-nistp521@hardssh.com", Form.FIDO, ECDSA521),
+        FIDOED448("sk-ssh-ed448@hardssh.com", Form.FIDO, ED448),
+        FIDOMLDSA44("sk-ssh-mldsa-44@hardssh.com", Form.FIDO, MLDSA44),
+        FIDOMLDSA65("sk-ssh-mldsa-65@hardssh.com", Form.FIDO, MLDSA65),
+        FIDOMLDSA87("sk-ssh-mldsa-87@hardssh.com", Form.FIDO, MLDSA87),
         WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", Form.WEBAUTHN, ECDSA256),
         WEBAUTHNECDSA384("webauthn-sk-ecdsa-sha2-nistp384@openssh.com", Form.WEBAUTHN, ECDSA384),
         WEBAUTHNECDSA521("webauthn-sk-ecdsa-sha2-nistp521@hardssh.com", Form.WEBAUTHN, ECDSA521),
@@ -261,21 +266,22 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
     }
 
     public static byte[] dtbs_fido(byte[] message, byte[] appdata, int flags, long counter) {
-        if (counter < 0 || counter > 0xFFFFFFFFL) {
-            throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
-        }
         if ((flags & 0x80) != 0) {
             throw new IllegalArgumentException("ED bit is set in flags (implies extensions, which are not supported): 0x%02x".formatted(flags));
         }
-        try (var bos = new ByteArrayOutputStream()) {
-            bos.write(Helpers.sha256(appdata));
-            bos.write(flags);
-            bos.write(ByteBuffer.allocate(4).putInt((int) counter).array());
-            bos.write(Helpers.sha256(message));
-            return bos.toByteArray();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        return Helpers.concatenate(authdata(appdata, flags, counter, new byte[0]), Helpers.sha256(message));
+    }
+
+    // Authenticator data starts with rpIdHash, flags and counter; extensions follow
+    static final int AUTHDATA_RPIDHASH = 32;
+    static final int AUTHDATA_HEADER = AUTHDATA_RPIDHASH + 1 + 4;
+
+    // Authenticator data of an assertion: what the authenticator signs before the client data hash
+    public static byte[] authdata(byte[] appdata, int flags, long counter, byte[] extensions) {
+        if (counter < 0 || counter > 0xFFFFFFFFL) {
+            throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
         }
+        return Helpers.concatenate(Helpers.sha256(appdata), new byte[]{(byte) flags}, ByteBuffer.allocate(4).putInt((int) counter).array(), extensions);
     }
 
     // The FIDO appdata of a WebAuthn credential is the host of its origin
@@ -349,7 +355,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                         if (!webauthn_clientdata_check(webauthsig.clientdata(), message, webauthsig.origin())) {
                             throw new SignatureException("Client data does not match message!");
                         }
-                        yield dtbs_fido(webauthsig.clientdata().getBytes(StandardCharsets.UTF_8), fidopub.appdata(), webauthsig.flags(), webauthsig.counter());
+                        yield Helpers.concatenate(authdata(fidopub.appdata(), webauthsig.flags(), webauthsig.counter(), webauthsig.extensions()), Helpers.sha256(webauthsig.clientdata().getBytes(StandardCharsets.UTF_8)));
                     }
                     default -> throw new InvalidKeyException("WebAuthn signatures require a FIDO public key");
                 }

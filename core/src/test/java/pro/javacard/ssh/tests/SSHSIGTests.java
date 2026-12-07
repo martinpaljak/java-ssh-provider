@@ -20,6 +20,7 @@ import java.nio.file.Paths;
 import java.security.KeyPair;
 import java.security.Security;
 import java.security.SignatureException;
+import java.util.List;
 import java.util.Base64;
 
 public class SSHSIGTests {
@@ -114,19 +115,28 @@ public class SSHSIGTests {
             Assert.assertTrue(sig.verify(message, key), "YubiKey 6.0.0 " + name);
         }
 
+        for (var name : new String[]{"es256", "es384", "eddsa", "mldsa44", "mldsa65", "mldsa87"}) {
+            var key = SSHIdentity.from(TestUtils.resourceString("/webauthn/chrome-" + name + ".pub").trim()).getKey();
+            var sshsig = SSHSIG.from(TestUtils.resourceString("/webauthn/chrome-" + name + ".sig"));
+            Assert.assertEquals(sshsig.verify(NS, SSHSIG.Hash.SHA512, message), key, "Chrome with YubiKey 6.0.0 " + name);
+            Assert.assertEquals(SSHSIG.from(sshsig.toArmored()).toBytes(), sshsig.toBytes(), name);
+        }
+
         for (var algo : new String[]{"secp256r1", "secp384r1", "secp521r1", "Ed25519", "Ed448", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}) {
-            var signer = SSHSigner.softsign_webauthn(TestUtils.makeKeyPair(algo), "https://example.com", 5, 42);
-            var key = signer.identity().getKey();
-            Assert.assertEquals(SSHIdentity.from(key.toBytes()), key, algo);
-            var sig = SSHSIG.sign(signer, NS, SSHSIG.Hash.SHA512, message).get();
-            Assert.assertEquals(SSHSIG.from(sig.toArmored()).verify(NS, SSHSIG.Hash.SHA512, message), key, algo);
-            var cert = new CertificatePayloadBuilder()
-                    .publicKey(key)
-                    .certType(SSHCertificate.Type.USER)
-                    .id(algo)
-                    .sign(signer).get();
-            cert.verify(key);
-            Assert.assertEquals(SSHIdentity.from(cert.asString()), cert, algo);
+            var kp = TestUtils.makeKeyPair(algo);
+            for (var signer : List.of(SSHSigner.softsign_webauthn(kp, "https://example.com", 5, 42), SSHSigner.softsign_fido(kp, "example.com".getBytes(StandardCharsets.UTF_8), 5, 42))) {
+                var key = signer.identity().getKey();
+                Assert.assertEquals(SSHIdentity.from(key.toBytes()), key, algo);
+                var sig = SSHSIG.sign(signer, NS, SSHSIG.Hash.SHA512, message).get();
+                Assert.assertEquals(SSHSIG.from(sig.toArmored()).verify(NS, SSHSIG.Hash.SHA512, message), key, algo);
+                var cert = new CertificatePayloadBuilder()
+                        .publicKey(key)
+                        .certType(SSHCertificate.Type.USER)
+                        .id(algo)
+                        .sign(signer).get();
+                cert.verify(key);
+                Assert.assertEquals(SSHIdentity.from(cert.asString()), cert, algo);
+            }
         }
     }
 }

@@ -28,6 +28,8 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
 
     private static final Logger log = Logger.getLogger(SSHKeyStoreSpi.class.getName());
 
+    static final String SOCKET_PROPERTY = "hardssh.agent.socket";
+
     private Path socket;
 
     // Keep track of aliases to identities
@@ -281,10 +283,11 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
     }
 
     private void init() throws IOException {
-        if (System.getenv(Sockets.SSH_AUTH_SOCK) == null) {
+        var path = System.getProperty(SOCKET_PROPERTY, System.getenv(Sockets.SSH_AUTH_SOCK));
+        if (path == null) {
             throw new ProviderException("$%s not set".formatted(Sockets.SSH_AUTH_SOCK));
         }
-        socket = Path.of(System.getenv(Sockets.SSH_AUTH_SOCK));
+        socket = Path.of(path);
 
         // TODO: have a property to omit this.
         if (!Sockets.probe(socket)) {

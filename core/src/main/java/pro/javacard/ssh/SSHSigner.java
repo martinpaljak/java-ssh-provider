@@ -5,6 +5,7 @@ package pro.javacard.ssh;
 import pro.javacard.ssh.utils.Helpers;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
@@ -37,45 +38,89 @@ public interface SSHSigner {
         return signer(SSHPublicKey.fromJavaKey(kp.getPublic()), data -> softsigner(kp.getPrivate(), s, data));
     }
 
-    static SSHSigner softsign_fido(KeyPair kp, byte[] appdata, int flags, long counter) {
-        var k = KeyConf.forKey(kp.getPrivate());
-        var s = switch (k) {
-            case SECP256R1 -> SSHSignature.SigConf.FIDOECDSA256;
-            case ED25519 -> SSHSignature.SigConf.FIDOED25519;
-            default -> throw new IllegalArgumentException("Unsupported key type: " + k);
-        };
+    // One assertion of a FIDO authenticator. The signature is in the native format of the key
+    // (DER for ECDSA). Extensions are the bytes after the counter in the authenticator data: empty,
+    // or CBOR when the ED flag is set.
+    @SuppressWarnings("ArrayRecordComponent")
+    record Assertion(int flags, long counter, byte[] signature, byte[] extensions) {
+        public Assertion {
+            if ((flags & ~0xFF) != 0) {
+                throw new IllegalArgumentException("Flags must be one byte: " + flags);
+            }
+        }
 
-        return signer(SSHPublicKey.fromJavaKey(kp.getPublic()).toFIDO(appdata), data -> {
-            var data2 = SSHSignature.dtbs_fido(data, appdata, flags, counter);
-            var rrsig = switch (s) {
-                case FIDOECDSA256 -> {
-                    var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ECDSA256, data2);
-                    yield new SSHSignature.FIDOPayload((SSHSignature.ECDSAPayload) ss.payload(), flags, counter);
-                }
-                case FIDOED25519 -> {
-                    var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ED25519, data2);
-                    yield new SSHSignature.FIDOPayload((SSHSignature.RawPayload) ss.payload(), flags, counter);
-                }
-                default -> throw new IllegalArgumentException("Unsupported key type: " + s);
-            };
+        // Splits authenticator data (rpIdHash, flags, counter, extensions) as returned by
+        // getAssertion. The rpIdHash is not checked and the flags are kept as they are.
+        public static Assertion fromAuthenticatorData(byte[] authenticatorData, byte[] signature) {
+            if (authenticatorData.length < SSHSignature.AUTHDATA_HEADER) {
+                throw new IllegalArgumentException("Authenticator data too short: " + authenticatorData.length + " bytes");
+            }
+            var header = ByteBuffer.wrap(authenticatorData, SSHSignature.AUTHDATA_RPIDHASH, SSHSignature.AUTHDATA_HEADER - SSHSignature.AUTHDATA_RPIDHASH);
+            var flags = header.get() & 0xFF;
+            var counter = Integer.toUnsignedLong(header.getInt());
+            return new Assertion(flags, counter, signature, Arrays.copyOfRange(authenticatorData, SSHSignature.AUTHDATA_HEADER, authenticatorData.length));
+        }
+    }
 
-            return new SSHSignature(s.sshsig, rrsig);
+    // Makes sk-* signatures with an authenticator. The authenticator gets the client data hash and
+    // signs with the credential of the identity, for the RP ID in the appdata of the identity.
+    // Signing fails if the assertion has extensions: this form has no place for them.
+    static SSHSigner fido(SSHPublicKey identity, Function<byte[], Assertion> authenticator) {
+        var s = SSHSignature.SigConf.of(SSHSignature.SigConf.Form.FIDO, fidokey(identity));
+        return signer(identity, data -> {
+            var a = authenticator.apply(Helpers.sha256(data));
+            if (a.extensions().length > 0 || (a.flags() & 0x80) != 0) {
+                throw new IllegalStateException("Assertion has extensions, which only a webauthn signature can carry");
+            }
+            return new SSHSignature(s.sshsig, new SSHSignature.FIDOPayload(payload(s, a.signature()), a.flags(), a.counter()));
         });
+    }
+
+    // Makes webauthn-sk-* signatures with an authenticator, as fido() does, but over the client
+    // data a browser at the origin would make for the message. Extensions pass through.
+    static SSHSigner webauthn(SSHPublicKey identity, String origin, Function<byte[], Assertion> authenticator) {
+        var s = SSHSignature.SigConf.of(SSHSignature.SigConf.Form.WEBAUTHN, fidokey(identity));
+        return signer(identity, data -> {
+            var clientdata = SSHSignature.webauthn_clientdata(data, origin);
+            var a = authenticator.apply(Helpers.sha256(clientdata.getBytes(StandardCharsets.UTF_8)));
+            return new SSHSignature(s.sshsig, new SSHSignature.WebAuthnPayload(payload(s, a.signature()), a.flags(), a.counter(), origin, clientdata, a.extensions()));
+        });
+    }
+
+    static SSHSigner softsign_fido(KeyPair kp, byte[] appdata, int flags, long counter) {
+        var identity = SSHPublicKey.fromJavaKey(kp.getPublic()).toFIDO(appdata);
+        return fido(identity, hash -> softassert(kp.getPrivate(), identity, flags, counter, hash));
     }
 
     static SSHSigner softsign_webauthn(KeyPair kp, String origin, int flags, long counter) {
         var identity = SSHPublicKey.fromJavaKey(kp.getPublic()).toFIDO(SSHSignature.webauthn_appdata(origin));
-        var s = Arrays.stream(SSHSignature.SigConf.values())
-                .filter(c -> c.sshsig.startsWith("webauthn-") && c.key.sshType.equals(identity.getSSHType()))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unsupported key type: " + identity.getSSHType()));
-        var plain = Arrays.stream(SSHSignature.SigConf.values()).filter(c -> c.javasig.equals(s.javasig)).findFirst().orElseThrow();
-        return signer(identity, data -> {
-            var data2 = SSHSignature.dtbs_webauthn(data, origin, flags, counter);
-            var ss = softsigner(kp.getPrivate(), plain, data2);
-            var pload = new SSHSignature.WebAuthnPayload(ss.payload(), flags, counter, origin, SSHSignature.webauthn_clientdata(data, origin), new byte[0]);
-            return new SSHSignature(s.sshsig, pload);
-        });
+        return webauthn(identity, origin, hash -> softassert(kp.getPrivate(), identity, flags, counter, hash));
+    }
+
+    private static KeyConf fidokey(SSHPublicKey identity) {
+        if (!(identity.getContainer() instanceof SSHPublicKey.SSHFIDOPublicKey)) {
+            throw new IllegalArgumentException("Not a FIDO key: " + identity.getSSHType());
+        }
+        return KeyConf.fromSSH(identity.getSSHType());
+    }
+
+    // What an authenticator holding the private key answers
+    private static Assertion softassert(PrivateKey key, SSHPublicKey identity, int flags, long counter, byte[] hash) {
+        var appdata = ((SSHPublicKey.SSHFIDOPublicKey) identity.getContainer()).appdata();
+        try {
+            var sig = Helpers.signature(SSHSignature.SigConf.of(SSHSignature.SigConf.Form.FIDO, fidokey(identity)).javasig, key);
+            sig.update(SSHSignature.authdata(appdata, flags, counter, new byte[0]));
+            sig.update(hash);
+            return new Assertion(flags, counter, sig.sign(), new byte[0]);
+        } catch (GeneralSecurityException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // The SSH payload of a signature in the native format of the key
+    private static SSHSignature.SSHSignaturePayload<?> payload(SSHSignature.SigConf s, byte[] signature) {
+        var ssh = SSHSignature.java2ssh(signature, s.plain.sshsig);
+        return SSHSignature.PARSER.fromByteBuffer(ByteBuffer.wrap(ssh)).payload();
     }
 
     static SSHSigner signer(SSHIdentity identity, Function<byte[], SSHSignature> f) {
@@ -96,9 +141,7 @@ public interface SSHSigner {
         try {
             var sig = Helpers.signature(s.javasig, key);
             sig.update(data);
-            var sigbytes = sig.sign();
-            var sshsig = SSHSignature.java2ssh(sigbytes, s.sshsig);
-            return SSHSignature.PARSER.fromByteBuffer(ByteBuffer.wrap(sshsig));
+            return new SSHSignature(s.sshsig, payload(s, sig.sign()));
         } catch (GeneralSecurityException e) {
             throw new RuntimeException(e);
         }
