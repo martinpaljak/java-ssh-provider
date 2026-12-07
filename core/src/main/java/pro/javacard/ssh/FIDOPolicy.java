@@ -26,10 +26,10 @@ public record FIDOPolicy(Set<FIDOFlag> required, Set<FIDOFlag> forbidden, Set<St
 
     public static final FIDOPolicy TOUCH = NONE.require(FIDOFlag.USER_PRESENT);
 
-    /** User presence and user verification, as {@code verify-required} in OpenSSH. */
+    // User presence and user verification, as verify-required in OpenSSH.
     public static final FIDOPolicy VERIFY = TOUCH.require(FIDOFlag.USER_VERIFIED);
 
-    /** Applies when verification is given no policy. */
+    // Applies when verification is given no policy.
     public static final FIDOPolicy DEFAULT = TOUCH;
 
     public FIDOPolicy {
@@ -44,7 +44,7 @@ public record FIDOPolicy(Set<FIDOFlag> required, Set<FIDOFlag> forbidden, Set<St
         }
     }
 
-    /** Also requires the flags. A flag that was forbidden is now required. */
+    // Also requires the flags. A flag that was forbidden is now required.
     public FIDOPolicy require(FIDOFlag... flags) {
         var r = flags(required);
         var f = flags(forbidden);
@@ -53,7 +53,7 @@ public record FIDOPolicy(Set<FIDOFlag> required, Set<FIDOFlag> forbidden, Set<St
         return new FIDOPolicy(r, f, origins, counter);
     }
 
-    /** Also forbids the flags. A flag that was required is now forbidden. */
+    // Also forbids the flags. A flag that was required is now forbidden.
     public FIDOPolicy forbid(FIDOFlag... flags) {
         var r = flags(required);
         var f = flags(forbidden);
@@ -62,14 +62,14 @@ public record FIDOPolicy(Set<FIDOFlag> required, Set<FIDOFlag> forbidden, Set<St
         return new FIDOPolicy(r, f, origins, counter);
     }
 
-    /** Also accepts the origins, compared as exact strings. */
+    // Also accepts the origins, compared as exact strings.
     public FIDOPolicy origin(String... origins) {
         var o = new TreeSet<>(this.origins);
         o.addAll(List.of(origins));
         return new FIDOPolicy(required, forbidden, o, counter);
     }
 
-    /** Sets the last counter seen from the key. */
+    // Sets the last counter seen from the key.
     public FIDOPolicy counter(long counter) {
         return new FIDOPolicy(required, forbidden, origins, counter);
     }

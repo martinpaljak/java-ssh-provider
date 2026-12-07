@@ -45,7 +45,7 @@ public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPubl
         }
     }
 
-    /** The most critical options, extensions or principals a certificate can have; parsing fails above it. */
+    // A certificate with more critical options, more extensions or more principals than this does not parse.
     public static final int MAX_ENTRIES = 32;
 
     static Map<String, byte[]> parse_options(ByteBuffer buffer) {

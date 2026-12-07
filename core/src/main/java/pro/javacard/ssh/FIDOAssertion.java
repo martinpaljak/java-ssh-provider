@@ -10,7 +10,7 @@ import java.util.Set;
  * A {@link SSHSignature.WebAuthnPayload} also has the origin.
  */
 public sealed interface FIDOAssertion permits SSHSignature.FIDOPayload, SSHSignature.WebAuthnPayload {
-    /** The flags byte, as 0 to 255. */
+    // The flags byte, as 0 to 255.
     int flags();
 
     long counter();

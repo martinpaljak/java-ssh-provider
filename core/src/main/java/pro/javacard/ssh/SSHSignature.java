@@ -129,7 +129,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         byte[] toNative();
     }
 
-    /** A signature that SSH carries as is: EdDSA, RSA, ML-DSA. */
+    // A signature that SSH carries as is: EdDSA, RSA, ML-DSA.
     public record RawPayload(byte[] bytes) implements SSHSignaturePayload<RawPayload> {
         public static final Parser<RawPayload> PARSER = src -> new RawPayload(SSHWireFormat.get_bytes(src));
 
@@ -311,12 +311,12 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         return clientdata.startsWith(webauthn_clientdata_(message, origin));
     }
 
-    /** Flags, counter and origin of a security key signature; empty for other key types. */
+    // Flags, counter and origin of a security key signature; empty for other key types.
     public Optional<FIDOAssertion> fido() {
         return payload instanceof FIDOAssertion assertion ? Optional.of(assertion) : Optional.empty();
     }
 
-    /** Verifies with {@link FIDOPolicy#DEFAULT}. */
+    // Verifies with FIDOPolicy.DEFAULT.
     public boolean verify(byte[] message, PublicKey key) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
         return verify(message, key, FIDOPolicy.DEFAULT);
     }

@@ -11,7 +11,7 @@ public final class Visalizer {
     private Visalizer() {
     }
 
-    /** The drunken bishop picture of the bytes: 11 lines, each ending with a newline. */
+    // The drunken bishop picture of the bytes: 11 lines, each ending with a newline.
     public static String visualize(byte[] data) {
         var board = new int[H][W];
         var y = H / 2;

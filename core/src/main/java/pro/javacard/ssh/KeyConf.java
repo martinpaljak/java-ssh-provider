@@ -66,27 +66,27 @@ public enum KeyConf {
         this.pqclen = pqclen;
     }
 
-    /** RSA. */
+    // RSA.
     KeyConf(String sshType, String certType) {
         this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1, null, null, -1);
     }
 
-    /** ECDSA. */
+    // ECDSA.
     KeyConf(String sshType, String certType, String javaCurve, String sshCurve, int curvelen) {
         this(null, sshType, List.of(certType), c -> SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen, null, null, -1);
     }
 
-    /** EdDSA. */
+    // EdDSA.
     KeyConf(String sshType, String certType, String javaCurve, int curvelen) {
         this(null, sshType, certType == null ? List.of() : List.of(certType), SSHPublicKey.SSHEdECPublicKey::parser, javaCurve, null, curvelen, null, null, -1);
     }
 
-    /** ML-DSA. */
+    // ML-DSA.
     KeyConf(String sshType, List<String> certTypes, String pqc, String oid, int pqclen) {
         this(null, sshType, certTypes, SSHPublicKey.SSHMLDSAPublicKey::parser, null, null, -1, pqc, Helpers.der(0x30, Helpers.der_oid(oid)), pqclen);
     }
 
-    /** The security key form of a key type. */
+    // The security key form of a key type.
     KeyConf(String sshType, String certType, KeyConf key) {
         this(key, sshType, List.of(certType), c -> SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen, key.pqc, key.pqcoid, key.pqclen);
     }
