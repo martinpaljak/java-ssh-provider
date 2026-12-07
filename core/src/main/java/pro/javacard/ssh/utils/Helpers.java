@@ -46,6 +46,11 @@ public final class Helpers {
         return "Next %d bytes: %s".formatted(n, toHex(d));
     }
 
+    // BEGIN line, base64 of data in lines of 64 characters as in PEM (RFC 7468), END line; each line ends with \n
+    public static String armor(String begin, byte[] data, String end) {
+        return String.join("\n", begin, Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(data), end) + "\n";
+    }
+
     public static byte[] reverse(byte[] d) {
         var r = new byte[d.length];
         for (var i = 0; i < d.length; i++) {

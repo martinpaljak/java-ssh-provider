@@ -91,9 +91,6 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
         return MAGIC.clone();
     }
 
-    // Standard MIME encoder would use \r\n, but we want to use \n
-    private static final Base64.Encoder base64 = Base64.getMimeEncoder(76, new byte[]{'\n'});
-
     private static final String BEGIN = "-----BEGIN SSH SIGNATURE-----";
     private static final String END = "-----END SSH SIGNATURE-----";
 
@@ -114,7 +111,7 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
     }
 
     public static String toArmored(byte[] signature) {
-        return String.join("\n", BEGIN, base64.encodeToString(signature), END);
+        return Helpers.armor(BEGIN, signature, END);
     }
 
     public String toArmored() {
