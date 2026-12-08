@@ -15,14 +15,16 @@ import java.util.stream.Collectors;
 // Utility class for various key and certificate type mappings and lookups
 @SuppressWarnings("ImmutableEnumChecker")
 public enum KeyConf {
-    SECP256R1("ecdsa-sha2-nistp256", "ecdsa-sha2-nistp256-cert-v01@openssh.com", SSHPublicKey.SSHECPublicKey.PARSER, "secp256r1", "nistp256", 32),
-    SECP384R1("ecdsa-sha2-nistp384", "ecdsa-sha2-nistp384-cert-v01@openssh.com", SSHPublicKey.SSHECPublicKey.PARSER, "secp384r1", "nistp384", 48),
-    SECP521R1("ecdsa-sha2-nistp521", "ecdsa-sha2-nistp521-cert-v01@openssh.com", SSHPublicKey.SSHECPublicKey.PARSER, "secp521r1", "nistp521", 66),
-    ED25519("ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com", SSHPublicKey.SSHEdECPublicKey.PARSER, null, null, -1),
-    RSA("ssh-rsa", "ssh-rsa-cert-v01@openssh.com", SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1),
-    FIDO_SECP256R1("sk-ecdsa-sha2-nistp256@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", SSHPublicKey.SSHFIDOPublicKey.parser(SSHPublicKey.SSHECPublicKey.PARSER), "secp256r1", "nistp256", -1),
-    FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", SSHPublicKey.SSHFIDOPublicKey.parser(SSHPublicKey.SSHEdECPublicKey.PARSER), null, null, -1);
+    SECP256R1("ecdsa-sha2-nistp256", "ecdsa-sha2-nistp256-cert-v01@openssh.com", "secp256r1", "nistp256", 32),
+    SECP384R1("ecdsa-sha2-nistp384", "ecdsa-sha2-nistp384-cert-v01@openssh.com", "secp384r1", "nistp384", 48),
+    SECP521R1("ecdsa-sha2-nistp521", "ecdsa-sha2-nistp521-cert-v01@openssh.com", "secp521r1", "nistp521", 66),
+    ED25519("ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com", SSHPublicKey.SSHEdECPublicKey.PARSER),
+    RSA("ssh-rsa", "ssh-rsa-cert-v01@openssh.com"),
+    FIDO_SECP256R1("sk-ecdsa-sha2-nistp256@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", SECP256R1),
+    FIDO_ED25519("sk-ssh-ed25519@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com", ED25519);
 
+    // The key type inside a security key type; null for the others
+    public final KeyConf plain;
     public final String sshType;
     public final String certType;
 
@@ -31,13 +33,39 @@ public enum KeyConf {
     public final String sshCurve;
     public final int curvelen;
 
-    KeyConf(String sshType, String certType, SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>> parser, String javaCurve, String sshCurve, int curvelen) {
+    private KeyConf(KeyConf plain, String sshType, String certType, SSHSerializable.Parser<? extends SSHPublicKey.PublicKeyContainer<?>> parser, String javaCurve, String sshCurve, int curvelen) {
+        this.plain = plain;
         this.sshType = sshType;
+        this.certType = certType;
         this.parser = parser;
         this.javaCurve = javaCurve;
         this.sshCurve = sshCurve;
         this.curvelen = curvelen;
-        this.certType = certType;
+    }
+
+    // RSA.
+    KeyConf(String sshType, String certType) {
+        this(null, sshType, certType, SSHPublicKey.SSHRSAPublicKey.PARSER, null, null, -1);
+    }
+
+    // ECDSA.
+    KeyConf(String sshType, String certType, String javaCurve, String sshCurve, int curvelen) {
+        this(null, sshType, certType, SSHPublicKey.SSHECPublicKey.PARSER, javaCurve, sshCurve, curvelen);
+    }
+
+    // EdDSA.
+    KeyConf(String sshType, String certType, SSHSerializable.Parser<SSHPublicKey.SSHEdECPublicKey> parser) {
+        this(null, sshType, certType, parser, null, null, -1);
+    }
+
+    // The security key form of a key type.
+    KeyConf(String sshType, String certType, KeyConf key) {
+        this(key, sshType, certType, SSHPublicKey.SSHFIDOPublicKey.parser(key.parser), key.javaCurve, key.sshCurve, key.curvelen);
+    }
+
+    // The security key form of this key type
+    public KeyConf fido() {
+        return Arrays.stream(values()).filter(c -> c.plain == this).findFirst().orElseThrow(() -> new IllegalArgumentException("No security key type for " + sshType));
     }
 
     private static <T> T require(T value, String message) {
@@ -55,7 +83,7 @@ public enum KeyConf {
     // Construct lookup maps
     static {
         sshcurve = Arrays.stream(values())
-                .filter(c -> c.sshCurve != null)
+                .filter(c -> c.plain == null && c.sshCurve != null)
                 .collect(Collectors.toUnmodifiableMap(conf -> conf.sshCurve,
                         conf -> conf,
                         (existing, replacement) -> existing  // Handle duplicates by keeping existing value

@@ -194,7 +194,7 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
             return key.pub();
         }
 
-        public static <S extends PublicKeyContainer<S>> Parser<SSHFIDOPublicKey> parser(Parser<S> pubkeyParser) {
+        public static Parser<SSHFIDOPublicKey> parser(Parser<? extends PublicKeyContainer<?>> pubkeyParser) {
             return src -> {
                 var key = pubkeyParser.fromByteBuffer(src);
                 var appdata = SSHWireFormat.get_bytes(src);
