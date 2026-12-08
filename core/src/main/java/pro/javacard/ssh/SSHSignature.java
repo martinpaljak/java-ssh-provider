@@ -32,20 +32,45 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         RSA256("rsa-sha2-256", RawPayload.PARSER, "SHA256withRSA", KeyConf.RSA),
         RSA512("rsa-sha2-512", RawPayload.PARSER, "SHA512withRSA", KeyConf.RSA),
         // FIDO signature types overlay the SSH signature types
-        FIDOED25519("sk-ssh-ed25519@openssh.com", FIDOPayload.parser(RawPayload.PARSER), ED25519.javasig, KeyConf.FIDO_ED25519),
-        FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", FIDOPayload.parser(ECDSAPayload.PARSER), ECDSA256.javasig, KeyConf.FIDO_SECP256R1),
-        WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", WebAuthnPayload.parser(ECDSAPayload.PARSER), ECDSA256.javasig, KeyConf.FIDO_SECP256R1);
+        FIDOED25519("sk-ssh-ed25519@openssh.com", Form.FIDO, ED25519),
+        FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", Form.FIDO, ECDSA256),
+        WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", Form.WEBAUTHN, ECDSA256);
+
+        // How a security key signature wraps the plain signature of its key type
+        public enum Form {PLAIN, FIDO, WEBAUTHN}
 
         public final String javasig;
         public final Parser<? extends SSHSignaturePayload<?>> parser;
         public final String sshsig;
         public final KeyConf key;
+        public final Form form;
+        public final SigConf plain;
 
         SigConf(String sshsig, Parser<? extends SSHSignaturePayload<?>> parser, String javasig, KeyConf key) {
             this.javasig = javasig;
             this.parser = parser;
             this.sshsig = sshsig;
             this.key = key;
+            this.form = Form.PLAIN;
+            this.plain = this;
+        }
+
+        SigConf(String sshsig, Form form, SigConf plain) {
+            this.javasig = plain.javasig;
+            this.parser = form == Form.FIDO ? FIDOPayload.parser(plain.parser) : WebAuthnPayload.parser(plain.parser);
+            this.sshsig = sshsig;
+            this.key = plain.key.fido();
+            this.form = form;
+            this.plain = plain;
+        }
+
+        public static SigConf of(Form form, KeyConf key) {
+            for (SigConf sc : SigConf.values()) {
+                if (sc.form == form && sc.key == key) {
+                    return sc;
+                }
+            }
+            throw new IllegalArgumentException("No %s signature type for %s".formatted(form, key.sshType));
         }
 
         public static SigConf fromSSH(String sshsig) {
