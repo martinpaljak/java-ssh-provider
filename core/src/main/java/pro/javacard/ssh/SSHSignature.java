@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Logger;
 
@@ -117,7 +118,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         byte[] toNative();
     }
 
-    // A signature that SSH carries as is: EdDSA, RSA, ML-DSA.
+    /** A signature that SSH carries as is: EdDSA, RSA, ML-DSA. */
     public record RawPayload(byte[] bytes) implements SSHSignaturePayload<RawPayload> {
         public static final Parser<RawPayload> PARSER = src -> new RawPayload(SSHWireFormat.get_bytes(src));
 
@@ -159,7 +160,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
     }
 
     public record FIDOPayload(SSHSignaturePayload<?> signature, int flags,
-                              long counter) implements SSHSignaturePayload<FIDOPayload> {
+                              long counter) implements SSHSignaturePayload<FIDOPayload>, FIDOAssertion {
 
         public FIDOPayload {
             if ((flags & ~0xFF) != 0) {
@@ -202,13 +203,16 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                                   long counter,
                                   String origin,
                                   String clientdata,
-                                  byte[] extensions) implements SSHSignaturePayload<WebAuthnPayload> {
+                                  byte[] extensions) implements SSHSignaturePayload<WebAuthnPayload>, FIDOAssertion {
         public WebAuthnPayload {
             if ((flags & ~0xFF) != 0) {
                 throw new IllegalArgumentException("Flags must be one byte: " + flags);
             }
             if (counter < 0 || counter > 0xFFFFFFFFL) {
                 throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
+            }
+            if (!origin.chars().allMatch(c -> c >= 0x20 && c <= 0x7E && c != '"' && c != '\\')) {
+                throw new IllegalArgumentException("Origin must be printable ASCII without quotes and backslashes");
             }
         }
 
@@ -298,7 +302,21 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         return clientdata.startsWith(webauthn_clientdata_(message, origin));
     }
 
+    /** Flags, counter and origin of a security key signature; empty for other key types. */
+    public Optional<FIDOAssertion> fido() {
+        return payload instanceof FIDOAssertion assertion ? Optional.of(assertion) : Optional.empty();
+    }
+
+    /** Verifies with {@link FIDOPolicy#DEFAULT}. */
     public boolean verify(byte[] message, PublicKey key) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
+        return verify(message, key, FIDOPolicy.DEFAULT);
+    }
+
+    /**
+     * @return false for a bad signature
+     * @throws SignatureException for a good security key signature that the policy does not accept
+     */
+    public boolean verify(byte[] message, PublicKey key, FIDOPolicy policy) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
         final SSHPublicKey sshkey;
         try {
             sshkey = SSHPublicKey.fromJavaKey(key);
@@ -314,6 +332,9 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             case FIDOPayload fidosig -> {
                 switch (sshkey.getContainer()) {
                     case SSHPublicKey.SSHFIDOPublicKey fidopub -> {
+                        if (fidosig.has(FIDOFlag.EXTENSION_DATA)) {
+                            throw new SignatureException("Signed with extensions, which only a webauthn signature carries");
+                        }
                         yield dtbs_fido(message, fidopub.appdata(), fidosig.flags(), fidosig.counter());
                     }
                     default -> throw new InvalidKeyException("FIDO signatures require a FIDO public key");
@@ -336,7 +357,14 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         // This avoids the otherwise given warning of lossy FIDO conversion
         var sig = Helpers.signature(SigConf.fromSSH(type).javasig, sshkey.getContainer().pub());
         sig.update(dtbv);
-        return sig.verify(payload.toNative());
+        if (!sig.verify(payload.toNative())) {
+            return false;
+        }
+        if (payload instanceof FIDOAssertion assertion && !policy.accepts(assertion)) {
+            var origin = assertion instanceof WebAuthnPayload webauthn ? " from " + webauthn.origin() : "";
+            throw new SignatureException("Security key signature with %s, counter %d%s does not satisfy %s".formatted(assertion.flagSet(), assertion.counter(), origin, policy));
+        }
+        return true;
     }
 
     // Convert the Java format to SSH format. Called from SSHSignatureSpi.engineSign

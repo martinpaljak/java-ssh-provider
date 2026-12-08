@@ -107,6 +107,35 @@ Assert.assertTrue(sig.verify(signature));
 - KeyFactory `SSH`
 - OpenSSHPublicKeySpec (to/from OpenSSH string format (`~/.ssh/*.pub`))
 
+Verification of a security key signature (`sk-*` and `webauthn-sk-*`) takes a `FIDOPolicy`.
+
+| Policy | OpenSSH | Accepts a signature with |
+|--------|---------|--------------------------|
+| `FIDOPolicy.NONE` | `no-touch-required` | any flags |
+| `FIDOPolicy.TOUCH` | default | user presence |
+| `FIDOPolicy.VERIFY` | `verify-required` | user presence and user verification |
+
+Build your own from these with `require(...)`, `forbid(...)`, `origin(...)` and `counter(...)`:
+
+```java
+var policy = FIDOPolicy.VERIFY.forbid(FIDOFlag.BACKED_UP).origin("https://example.com").counter(last);
+```
+
+Without `origin(...)`, a signature from any origin passes. With it, only a `webauthn-sk-*` signature from one of the given origins passes; a plain `sk-*` signature has no origin and fails.
+
+Pass the policy to `SSHSIG.verify(namespace, hash, message, policy)` or `SSHSIGVerificationParameters(namespace, hash, policy)`. Without one, `FIDOPolicy.DEFAULT` (`TOUCH`) applies and a signature without touch fails with a `SignatureException`. The policy does not apply to other key types, nor to the signature of a security key CA on a certificate (same as OpenSSH).
+
+`counter(last)` takes the last counter you saw from the key: the signature must have a higher one. With 0, the counter is not checked.
+
+To act on a flag that the policy accepts, or to store the new counter, read it after verification:
+
+```java
+var signer = sshsig.verify("file", hash, message, FIDOPolicy.VERIFY.counter(last));
+var assertion = sshsig.signature().fido().orElseThrow();
+var backedUp = assertion.has(FIDOFlag.BACKED_UP);
+last = assertion.counter();
+```
+
 ## Installation
 
 > [!IMPORTANT]

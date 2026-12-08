@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.provider;
 
+import pro.javacard.ssh.FIDOPolicy;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHPublicKey;
@@ -182,7 +183,8 @@ public final class SSHSIGSignatureSpi extends SignatureSpi {
                 }
             }
 
-            return sshsig.signature().verify(sshsig.dtbs(namespace, hash, digested), publicKey);
+            var policy = params instanceof SSHSIGVerificationParameters v ? v.policy() : FIDOPolicy.DEFAULT;
+            return sshsig.signature().verify(sshsig.dtbs(namespace, hash, digested), publicKey, policy);
         } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException | BufferUnderflowException e) {
             throw new SignatureException("Could not verify: " + e.getMessage(), e);
         }

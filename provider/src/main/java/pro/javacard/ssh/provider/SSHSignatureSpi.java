@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.provider;
 
+import pro.javacard.ssh.FIDOPolicy;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.agent.messages.AgentMessage;
@@ -44,6 +45,7 @@ public final class SSHSignatureSpi extends SignatureSpi {
     private SSHAgentPrivateKey keyref;
     private SSHPublicKey sshpub;
     private FIDOSignatureParameters fidoparams;
+    private FIDOPolicy policy = FIDOPolicy.DEFAULT;
 
     SSHSignatureSpi(String algorith) {
         Objects.requireNonNull(algorith, "algorithm must not be null");
@@ -165,7 +167,7 @@ public final class SSHSignatureSpi extends SignatureSpi {
         log.info("SSHSignatureSpi: engineVerify %s with %s".formatted(algorithm, sshpub.asString()));
         try {
             var sig = SSHSignature.PARSER.fromByteBuffer(ByteBuffer.wrap(sigBytes));
-            return sig.verify(bos.toByteArray(), sshpub);
+            return sig.verify(bos.toByteArray(), sshpub, policy);
         } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException | BufferUnderflowException e) {
             throw new SignatureException("Could not verify: " + e.getMessage(), e);
         } finally {
@@ -199,7 +201,10 @@ public final class SSHSignatureSpi extends SignatureSpi {
         }
         if (params == null) {
             this.fidoparams = null;
+            this.policy = FIDOPolicy.DEFAULT;
             this.state = State.UNINITIALIZED;
+        } else if (params instanceof FIDOPolicy p) {
+            this.policy = p;
         } else if (params instanceof FIDOSignatureParameters fido) {
             this.fidoparams = fido;
             this.state = State.PARAMETRIZED;

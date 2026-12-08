@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.openssh;
 
+import pro.javacard.ssh.FIDOPolicy;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.SSHSigner;
@@ -208,16 +209,30 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
 
     // Returns the signer for the caller to judge. Passing namespace() and hash_algorithm() back in
     // accepts whatever the signature says, like "ssh-keygen -Y verify" without -n.
+    // A security key signature must satisfy FIDOPolicy.DEFAULT.
     public SSHIdentity verify(String namespace, Hash hash, byte[] message) throws GeneralSecurityException {
-        return check(dtbs(namespace, hash, hash.digest().digest(message)));
+        return verify(namespace, hash, message, FIDOPolicy.DEFAULT);
     }
 
     public SSHIdentity verify(String namespace, Hash hash, InputStream message) throws IOException, GeneralSecurityException {
-        return check(dtbs(namespace, hash, digest(hash, message)));
+        return verify(namespace, hash, message, FIDOPolicy.DEFAULT);
     }
 
-    private SSHIdentity check(byte[] dtbs) throws GeneralSecurityException {
-        if (!signature.verify(dtbs, signer.getKey())) {
+    /**
+     * As above, with what the caller asks of a security key signature.
+     *
+     * @throws SignatureException also for a good signature that the policy does not accept
+     */
+    public SSHIdentity verify(String namespace, Hash hash, byte[] message, FIDOPolicy policy) throws GeneralSecurityException {
+        return check(dtbs(namespace, hash, hash.digest().digest(message)), policy);
+    }
+
+    public SSHIdentity verify(String namespace, Hash hash, InputStream message, FIDOPolicy policy) throws IOException, GeneralSecurityException {
+        return check(dtbs(namespace, hash, digest(hash, message)), policy);
+    }
+
+    private SSHIdentity check(byte[] dtbs, FIDOPolicy policy) throws GeneralSecurityException {
+        if (!signature.verify(dtbs, signer.getKey(), policy)) {
             throw new SignatureException("Signature does not verify with " + signer);
         }
         return signer;
