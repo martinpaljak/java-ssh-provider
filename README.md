@@ -6,13 +6,13 @@
 &nbsp;[![Made in Estonia](https://img.shields.io/badge/Made_in-Estonia-0072CE?style=flat&label=Made%20in&labelColor=black)](https://estonia.ee)
 
 
-The missing key management bridge between (Open)SSH and Java worlds. `SSHProvider` (a Java Security Provider) makes SSH **keys**, **certificates** and **signatures** first-class citizens in the Java ecosystem:
+The missing key management bridge between (Open)SSH and Java worlds, with FIDO flavour. `SSHProvider` (a Java Security Provider) makes SSH **keys**, **certificates** and **signatures** first-class citizens in the Java ecosystem:
 - access keys and certificates in any [compatible agent](https://www.rfc-editor.org/rfc/rfc9987) (as set in `$SSH_AUTH_SOCK`) via Java [`KeyStore`](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/security/KeyStore.html)
 - use hardware-backed agent keys with standard Java [`Signature`](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/security/Signature.html) like normal keys
 - verify and create [`SSHSIG`](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig) and raw SSH signature formats, also with [SSH certificates](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) (including [webauthn signatures](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f#L222-L246))
 - use existing OpenSSH [`allowed_signers`](https://man.openbsd.org/ssh-keygen.1#ALLOWED_SIGNERS) trust anchoring files (as used by Git, for example)
 
-[Reproducible](https://reproducible-builds.org) 185K .jar with pure Java and _zero_ 3rd party dependencies.
+[Reproducible](https://reproducible-builds.org) 214K .jar with pure Java and _zero_ 3rd party dependencies.
 
 > [!TIP]
 > Sign easily with local hardware keys on remote machines with SSH agent forwarding ❤️
@@ -79,42 +79,7 @@ Assert.assertTrue(sig.verify(signature));
 > [Bouncy Castle](https://www.bouncycastle.org/java.html) on the class path is highly recommended, but not required: it adds ML-DSA to a JDK that lacks it (before Java 24).
 
 - KeyStore `SSH`
-- Signature `Ed25519` (sign, agent only)
-- Signature `Ed448` (sign, agent only)
-- Signature `SHA256withECDSA` (sign, agent only)
-- Signature `SHA384withECDSA` (sign, agent only)
-- Signature `SHA512withECDSA` (sign, agent only)
-- Signature `SHA256withRSA` (sign, agent only)
-- Signature `SHA512withRSA` (sign, agent only)
-- Signature `ML-DSA-44` (sign, agent only)
-- Signature `ML-DSA-65` (sign, agent only)
-- Signature `ML-DSA-87` (sign, agent only)
-- Signature `ssh-ed25519` (sign, verify)
-- Signature `ssh-ed448` (sign, verify)
-- Signature `ecdsa-sha2-nistp256` (sign, verify)
-- Signature `ecdsa-sha2-nistp384` (sign, verify)
-- Signature `ecdsa-sha2-nistp521` (sign, verify)
-- Signature `rsa-sha2-256` (sign, verify)
-- Signature `rsa-sha2-512` (sign, verify)
-- Signature `ssh-mldsa-44` (sign, verify)
-- Signature `ssh-mldsa-65` (sign, verify)
-- Signature `ssh-mldsa-87` (sign, verify)
-- Signature `sk-ssh-ed25519@openssh.com` (sign (agent only), verify)
-- Signature `sk-ecdsa-sha2-nistp256@openssh.com` (sign (agent only), verify)
-- Signature `sk-ecdsa-sha2-nistp384@openssh.com` (sign (agent only), verify)
-- Signature `sk-ecdsa-sha2-nistp521@hardssh.com` (sign (agent only), verify)
-- Signature `sk-ssh-ed448@hardssh.com` (sign (agent only), verify)
-- Signature `sk-ssh-mldsa-44@hardssh.com` (sign (agent only), verify)
-- Signature `sk-ssh-mldsa-65@hardssh.com` (sign (agent only), verify)
-- Signature `sk-ssh-mldsa-87@hardssh.com` (sign (agent only), verify)
-- Signature `webauthn-sk-ecdsa-sha2-nistp256@openssh.com` (verify)
-- Signature `webauthn-sk-ecdsa-sha2-nistp384@openssh.com` (verify)
-- Signature `webauthn-sk-ecdsa-sha2-nistp521@hardssh.com` (verify)
-- Signature `webauthn-sk-ssh-ed25519@openssh.com` (verify)
-- Signature `webauthn-sk-ssh-ed448@hardssh.com` (verify)
-- Signature `webauthn-sk-ssh-mldsa-44@hardssh.com` (verify)
-- Signature `webauthn-sk-ssh-mldsa-65@hardssh.com` (verify)
-- Signature `webauthn-sk-ssh-mldsa-87@hardssh.com` (verify)
+- Signature of every [signature type](#signatures) below
 - Signature `SSHSIG` (sign, verify)
 - CertificateFactory `SSH`
 - KeyFactory `SSH`
@@ -123,36 +88,91 @@ Assert.assertTrue(sig.verify(signature));
 ### Identifiers
 `name@domain` names belong to the owner of the domain ([RFC 4251](https://www.rfc-editor.org/rfc/rfc4251#section-6)). _Italic_ names are not recommended.
 
-| Key type | Signature types | Defined in |
-|----------|-----------------|------------|
-| `ssh-rsa`<sup>1,2</sup> | `rsa-sha2-256`<sup>1</sup><br>`rsa-sha2-512`<sup>1</sup> | [RFC 4253](https://www.rfc-editor.org/rfc/rfc4253)<br>[RFC 8332](https://www.rfc-editor.org/rfc/rfc8332) |
-| _`ecdsa-sha2-nistp256`_<sup>1,2</sup> | _`ecdsa-sha2-nistp256`_<sup>1</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
-| `ecdsa-sha2-nistp384`<sup>1,2</sup> | `ecdsa-sha2-nistp384`<sup>1</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
-| `ecdsa-sha2-nistp521`<sup>1,2</sup> | `ecdsa-sha2-nistp521`<sup>1</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
-| `ssh-ed25519`<sup>1,2</sup> | `ssh-ed25519`<sup>1</sup> | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
-| `ssh-ed448` | `ssh-ed448` | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
-| `ssh-mldsa-44` | `ssh-mldsa-44` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
-| `ssh-mldsa-65` | `ssh-mldsa-65` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
-| `ssh-mldsa-87` | `ssh-mldsa-87` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
-| _`sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1,2</sup> | _`sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1</sup><br>_`webauthn-sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1,3</sup> | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f)<br>[PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f#L222-L246) |
-| `sk-ssh-ed25519@openssh.com`<sup>1,2</sup> | `sk-ssh-ed25519@openssh.com`<sup>1</sup><br>`webauthn-sk-ssh-ed25519@openssh.com`<sup>3</sup> | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f)<br>here |
-| `sk-ecdsa-sha2-nistp384@openssh.com` | `sk-ecdsa-sha2-nistp384@openssh.com`<br>`webauthn-sk-ecdsa-sha2-nistp384@openssh.com`<sup>3</sup> | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
-| `sk-ecdsa-sha2-nistp521@hardssh.com` | `sk-ecdsa-sha2-nistp521@hardssh.com`<br>`webauthn-sk-ecdsa-sha2-nistp521@hardssh.com` | here |
-| `sk-ssh-ed448@hardssh.com` | `sk-ssh-ed448@hardssh.com`<br>`webauthn-sk-ssh-ed448@hardssh.com` | here |
-| `sk-ssh-mldsa-44@hardssh.com` | `sk-ssh-mldsa-44@hardssh.com`<br>`webauthn-sk-ssh-mldsa-44@hardssh.com`<sup>3</sup> | here |
-| `sk-ssh-mldsa-65@hardssh.com` | `sk-ssh-mldsa-65@hardssh.com`<br>`webauthn-sk-ssh-mldsa-65@hardssh.com`<sup>3</sup> | here |
-| `sk-ssh-mldsa-87@hardssh.com` | `sk-ssh-mldsa-87@hardssh.com`<br>`webauthn-sk-ssh-mldsa-87@hardssh.com`<sup>3</sup> | here |
+#### Keys
+
+| Key type | Defined in |
+| ---------- | ------------ |
+| `ssh-rsa`<sup>1,2</sup> | [RFC 4253](https://www.rfc-editor.org/rfc/rfc4253) |
+| _`ecdsa-sha2-nistp256`_<sup>1,2</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ecdsa-sha2-nistp384`<sup>1,2</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ecdsa-sha2-nistp521`<sup>1,2</sup> | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ssh-ed25519`<sup>1,2</sup> | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
+| `ssh-ed448` | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
+| `ssh-mldsa-44` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| `ssh-mldsa-65` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| `ssh-mldsa-87` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| _`sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1,2</sup> | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ssh-ed25519@openssh.com`<sup>1,2</sup> | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp384@openssh.com` | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp521@hardssh.com` | here |
+| `sk-ssh-ed448@hardssh.com` | here |
+| `sk-ssh-mldsa-44@hardssh.com` | here |
+| `sk-ssh-mldsa-65@hardssh.com` | here |
+| `sk-ssh-mldsa-87@hardssh.com` | here |
+
+#### Signatures
+
+| Signature type | Key type | Java name | Defined in |
+| ---------------- | ---------- | ----------- | ------------ |
+| `rsa-sha2-256`<sup>1</sup> | `ssh-rsa` | `SHA256withRSA` | [RFC 8332](https://www.rfc-editor.org/rfc/rfc8332) |
+| `rsa-sha2-512`<sup>1</sup> | `ssh-rsa` | `SHA512withRSA` | [RFC 8332](https://www.rfc-editor.org/rfc/rfc8332) |
+| _`ecdsa-sha2-nistp256`_<sup>1</sup> | _`ecdsa-sha2-nistp256`_ | `SHA256withECDSA` | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ecdsa-sha2-nistp384`<sup>1</sup> | `ecdsa-sha2-nistp384` | `SHA384withECDSA` | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ecdsa-sha2-nistp521`<sup>1</sup> | `ecdsa-sha2-nistp521` | `SHA512withECDSA` | [RFC 5656](https://www.rfc-editor.org/rfc/rfc5656) |
+| `ssh-ed25519`<sup>1</sup> | `ssh-ed25519` | `Ed25519` | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
+| `ssh-ed448` | `ssh-ed448` | `Ed448` | [RFC 8709](https://www.rfc-editor.org/rfc/rfc8709) |
+| `ssh-mldsa-44` | `ssh-mldsa-44` | `ML-DSA-44` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| `ssh-mldsa-65` | `ssh-mldsa-65` | `ML-DSA-65` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| `ssh-mldsa-87` | `ssh-mldsa-87` | `ML-DSA-87` | [draft-sfluhrer-ssh-mldsa-08](https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08) |
+| _`sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1</sup> | _`sk-ecdsa-sha2-nistp256@openssh.com`_ |  | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ssh-ed25519@openssh.com`<sup>1</sup> | `sk-ssh-ed25519@openssh.com` |  | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp384@openssh.com` | `sk-ecdsa-sha2-nistp384@openssh.com` |  | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp521@hardssh.com` | `sk-ecdsa-sha2-nistp521@hardssh.com` |  | here |
+| `sk-ssh-ed448@hardssh.com` | `sk-ssh-ed448@hardssh.com` |  | here |
+| `sk-ssh-mldsa-44@hardssh.com` | `sk-ssh-mldsa-44@hardssh.com` |  | here |
+| `sk-ssh-mldsa-65@hardssh.com` | `sk-ssh-mldsa-65@hardssh.com` |  | here |
+| `sk-ssh-mldsa-87@hardssh.com` | `sk-ssh-mldsa-87@hardssh.com` |  | here |
+| _`webauthn-sk-ecdsa-sha2-nistp256@openssh.com`_<sup>1,3</sup> | _`sk-ecdsa-sha2-nistp256@openssh.com`_ |  | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `webauthn-sk-ssh-ed25519@openssh.com`<sup>3</sup> | `sk-ssh-ed25519@openssh.com` |  | here |
+| `webauthn-sk-ecdsa-sha2-nistp384@openssh.com`<sup>3</sup> | `sk-ecdsa-sha2-nistp384@openssh.com` |  | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `webauthn-sk-ecdsa-sha2-nistp521@hardssh.com` | `sk-ecdsa-sha2-nistp521@hardssh.com` |  | here |
+| `webauthn-sk-ssh-ed448@hardssh.com` | `sk-ssh-ed448@hardssh.com` |  | here |
+| `webauthn-sk-ssh-mldsa-44@hardssh.com`<sup>3</sup> | `sk-ssh-mldsa-44@hardssh.com` |  | here |
+| `webauthn-sk-ssh-mldsa-65@hardssh.com`<sup>3</sup> | `sk-ssh-mldsa-65@hardssh.com` |  | here |
+| `webauthn-sk-ssh-mldsa-87@hardssh.com`<sup>3</sup> | `sk-ssh-mldsa-87@hardssh.com` |  | here |
+
+Every signature type is a `Signature` of that name, and all verify. Plain types sign with any key; `sk-*` types sign with a key in the agent; `webauthn-sk-*` types only verify. A Java name is a `Signature` that signs with a key in the agent and gives the signature in the Java format.
+
+#### Certificates
+
+| Certificate type | Key type | Defined in |
+| ------------------ | ---------- | ------------ |
+| `ssh-rsa-cert-v01@openssh.com`<sup>1</sup> | `ssh-rsa` | [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) |
+| _`ecdsa-sha2-nistp256-cert-v01@openssh.com`_<sup>1</sup> | _`ecdsa-sha2-nistp256`_ | [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) |
+| `ecdsa-sha2-nistp384-cert-v01@openssh.com`<sup>1</sup> | `ecdsa-sha2-nistp384` | [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) |
+| `ecdsa-sha2-nistp521-cert-v01@openssh.com`<sup>1</sup> | `ecdsa-sha2-nistp521` | [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) |
+| `ssh-ed25519-cert-v01@openssh.com`<sup>1</sup> | `ssh-ed25519` | [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/) |
+| `ssh-mldsa-44-cert-v01@golang.org` | `ssh-mldsa-44` | Go |
+| `ssh-mldsa-65-cert-v01@golang.org` | `ssh-mldsa-65` | Go |
+| `ssh-mldsa-87-cert-v01@golang.org` | `ssh-mldsa-87` | Go |
+| _`sk-ecdsa-sha2-nistp256-cert-v01@openssh.com`_<sup>1</sup> | _`sk-ecdsa-sha2-nistp256@openssh.com`_ | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ssh-ed25519-cert-v01@openssh.com`<sup>1</sup> | `sk-ssh-ed25519@openssh.com` | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp384-cert-v01@openssh.com` | `sk-ecdsa-sha2-nistp384@openssh.com` | [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) |
+| `sk-ecdsa-sha2-nistp521-cert-v01@hardssh.com` | `sk-ecdsa-sha2-nistp521@hardssh.com` | here |
+| `sk-ssh-ed448-cert-v01@hardssh.com` | `sk-ssh-ed448@hardssh.com` | here |
+| `sk-ssh-mldsa-44-cert-v01@hardssh.com` | `sk-ssh-mldsa-44@hardssh.com` | here |
+| `sk-ssh-mldsa-65-cert-v01@hardssh.com` | `sk-ssh-mldsa-65@hardssh.com` | here |
+| `sk-ssh-mldsa-87-cert-v01@hardssh.com` | `sk-ssh-mldsa-87@hardssh.com` | here |
+| `x509v3-rsa2048-sha256` | `ssh-rsa` | [RFC 6187](https://www.rfc-editor.org/rfc/rfc6187) |
+| _`x509v3-ecdsa-sha2-nistp256`_ | _`ecdsa-sha2-nistp256`_ | [RFC 6187](https://www.rfc-editor.org/rfc/rfc6187) |
+| `x509v3-ecdsa-sha2-nistp384` | `ecdsa-sha2-nistp384` | [RFC 6187](https://www.rfc-editor.org/rfc/rfc6187) |
+| `x509v3-ecdsa-sha2-nistp521` | `ecdsa-sha2-nistp521` | [RFC 6187](https://www.rfc-editor.org/rfc/rfc6187) |
+
+`ssh-ed448` has no certificate type.
 
 <sup>1</sup> Works with OpenSSH 10.6 (`ssh -Q key`, `ssh -Q sig`).<br>
 <sup>2</sup> Accepted by GitHub as an [authentication or signing key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account).<br>
 <sup>3</sup> Made in Chrome 158 with a YubiKey (firmware 6.0 beta), verified here.
-
-Certificate types add `-cert-v01` before the domain:
-
-- `*-cert-v01@openssh.com`<sup>1</sup>: [draft-ietf-sshm-cert](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/), the `sk-` ones in [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f)
-- `ssh-mldsa-*-cert-v01@golang.org`: Go
-- `sk-*-cert-v01@hardssh.com`: here
-- `ssh-ed448` has no certificate type
 
 The `@hardssh.com` types use the [PROTOCOL.u2f](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f) layouts of the `nistp256` types, with the signature of their own key type inside. Algorithms match [WebAuthn](https://www.w3.org/TR/webauthn-3/#sctn-alg-identifier) and [draft-vitap-ml-dsa-webauthn](https://datatracker.ietf.org/doc/draft-vitap-ml-dsa-webauthn/).
 
