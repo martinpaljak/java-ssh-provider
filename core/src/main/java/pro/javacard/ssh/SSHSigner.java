@@ -35,7 +35,7 @@ public interface SSHSigner {
         return signer(SSHPublicKey.fromJavaKey(kp.getPublic()), data -> softsigner(kp.getPrivate(), s, data));
     }
 
-    static SSHSigner softsign_fido(KeyPair kp, byte[] appdata, byte flags, long counter) {
+    static SSHSigner softsign_fido(KeyPair kp, byte[] appdata, int flags, long counter) {
         var k = KeyConf.forKey(kp.getPrivate());
         var s = switch (k) {
             case SECP256R1 -> SSHSignature.SigConf.FIDOECDSA256;
@@ -61,7 +61,7 @@ public interface SSHSigner {
         });
     }
 
-    static SSHSigner softsign_webauthn(KeyPair kp, String origin, byte flags, long counter) {
+    static SSHSigner softsign_webauthn(KeyPair kp, String origin, int flags, long counter) {
         var k = KeyConf.forKey(kp.getPrivate());
         var s = switch (k) {
             case SECP256R1 -> SSHSignature.SigConf.WEBAUTHNECDSA256;

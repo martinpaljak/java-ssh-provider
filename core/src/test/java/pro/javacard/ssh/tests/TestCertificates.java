@@ -55,8 +55,8 @@ public class TestCertificates {
         var reparsed = CertificatePayload.PARSER.fromBytes(payload.dtbs());
         Assert.assertEquals(payload, reparsed);
         Assert.assertEquals(reparsed.extensions().size(), 30);
-        //var certfu = builder.sign(SSHSigner.softsign_webauthn(ca, "https://example.com", (byte) 0, 0));
-        var certfu = builder.sign(SSHSigner.softsign_fido(ca, "example.com".getBytes(StandardCharsets.US_ASCII), (byte) 0x05, 0));
+        //var certfu = builder.sign(SSHSigner.softsign_webauthn(ca, "https://example.com", 0, 0));
+        var certfu = builder.sign(SSHSigner.softsign_fido(ca, "example.com".getBytes(StandardCharsets.US_ASCII), 0x05, 0));
         //var certfu = builder.sign(SSHSigner.softsign(ca));
         var cert = certfu.get();
         cert.verify(fidoca);
