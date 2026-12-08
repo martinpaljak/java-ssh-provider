@@ -44,11 +44,11 @@ public interface SSHSigner {
             var rrsig = switch (s) {
                 case FIDOECDSA256 -> {
                     var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ECDSA256, data2);
-                    yield new SSHSignature.FIDOPayload<>((SSHSignature.ECDSAPayload) ss.payload(), flags, counter);
+                    yield new SSHSignature.FIDOPayload((SSHSignature.ECDSAPayload) ss.payload(), flags, counter);
                 }
                 case FIDOED25519 -> {
                     var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ED25519, data2);
-                    yield new SSHSignature.FIDOPayload<>((SSHSignature.Ed25519Payload) ss.payload(), flags, counter);
+                    yield new SSHSignature.FIDOPayload((SSHSignature.RawPayload) ss.payload(), flags, counter);
                 }
                 default -> throw new IllegalArgumentException("Unsupported key type: " + s);
             };
@@ -67,7 +67,7 @@ public interface SSHSigner {
         return signer(identity, data -> {
             var data2 = SSHSignature.dtbs_webauthn(data, origin, flags, counter);
             var ss = softsigner(kp.getPrivate(), SSHSignature.SigConf.ECDSA256, data2);
-            var pload = new SSHSignature.WebAuthnPayload<>((SSHSignature.ECDSAPayload) ss.payload(), flags, counter, origin, SSHSignature.webauthn_clientdata(data, origin), new byte[0]);
+            var pload = new SSHSignature.WebAuthnPayload((SSHSignature.ECDSAPayload) ss.payload(), flags, counter, origin, SSHSignature.webauthn_clientdata(data, origin), new byte[0]);
             return new SSHSignature(s.sshsig, pload);
         });
     }
