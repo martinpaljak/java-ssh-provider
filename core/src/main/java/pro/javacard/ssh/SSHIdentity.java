@@ -36,7 +36,7 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
             var cert = SSHCertificate.PARSER.fromByteBuffer(buffer);
             try {
                 // Verify signature
-                if (!cert.getSignature().verify(cert.dtbs(), cert.getSignatureKey())) {
+                if (!cert.getSignature().verify(cert.dtbs(), cert.getSignatureKey(), SSHCertificate.CA_POLICY)) {
                     log.severe("Certificate signature verification failed");
                     // NOTE: might want to create a custom exception
                     throw new IllegalArgumentException("Certificate signature verification failed");

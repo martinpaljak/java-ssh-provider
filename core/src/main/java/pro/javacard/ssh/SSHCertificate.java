@@ -26,6 +26,9 @@ public final class SSHCertificate extends Certificate implements SSHIdentity, Pu
 
     private static final Logger log = Logger.getLogger(SSHCertificate.class.getName());
 
+    // As in OpenSSH, the flags of a security key CA are not checked: the policy of a verifier applies to the signer only.
+    static final FIDOPolicy CA_POLICY = FIDOPolicy.NONE;
+
     private final byte[] cert; // Full certificate blob
     private final int dtbs_len; // Data to be signed length, relative to cert beginning
     private final byte[] objectHash;
@@ -135,7 +138,7 @@ public final class SSHCertificate extends Certificate implements SSHIdentity, Pu
         if (!payload.signKey().equals(SSHPublicKey.fromJavaKey(key))) {
             throw new SignatureException("Verification key does not match the signing key in the certificate");
         }
-        if (!getSignature().verify(dtbs(), key)) {
+        if (!getSignature().verify(dtbs(), key, CA_POLICY)) {
             throw new SignatureException("Signature verification failed");
         }
     }

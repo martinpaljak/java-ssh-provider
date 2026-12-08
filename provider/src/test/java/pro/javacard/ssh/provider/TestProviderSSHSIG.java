@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+import pro.javacard.ssh.FIDOFlag;
+import pro.javacard.ssh.FIDOPolicy;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHPublicKey;
@@ -100,6 +102,46 @@ public class TestProviderSSHSIG {
     public void testBadAlgorithm3() throws Exception {
         var s = Signature.getInstance("SHA256withECDSA", new SSHProvider());
         s.initSign(makeKeyPair("secp256r1").getPrivate());
+    }
+
+    @Test
+    public void testFIDOPolicy() throws Exception {
+        Security.addProvider(new SSHProvider());
+        var key = SSHIdentity.fromString(TestUtils.resourceString("/policy/sk-policy.pub")).getKey();
+        var message = "gossher sk policy test vector\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var untouched = SSHSIG.fromArmored(TestUtils.resource("/policy/sk-flags00.sig"));
+
+        var s = Signature.getInstance("SSHSIG");
+        s.setParameter(new SSHSIGVerificationParameters("file", "SHA-512", FIDOPolicy.NONE));
+        s.initVerify(key);
+        s.update(message);
+        Assert.assertTrue(s.verify(untouched));
+
+        s.setParameter(new SSHSIGVerificationParameters("file"));
+        s.initVerify(key);
+        s.update(message);
+        Assert.expectThrows(SignatureException.class, () -> s.verify(untouched));
+
+        var plain = SSHSIG.from(TestUtils.resource("/policy/sk-flags00.sig"));
+        Assert.assertFalse(plain.signature().fido().orElseThrow().has(FIDOFlag.USER_PRESENT));
+        Assert.expectThrows(SignatureException.class, () -> plain.verify("file", SSHSIG.Hash.SHA512, message, FIDOPolicy.NONE.origin("https://example.com")));
+
+        var signer = SSHSigner.softsign_webauthn(makeKeyPair("secp256r1"), "https://example.com", 5, 42);
+        var web = SSHSIG.sign(signer, "file", SSHSIG.Hash.SHA512, message).get();
+        var policy = FIDOPolicy.VERIFY.origin("https://example.com").counter(41);
+        Assert.assertEquals(web.verify("file", SSHSIG.Hash.SHA512, message, policy), signer.identity().getKey());
+        Assert.expectThrows(SignatureException.class, () -> web.verify("file", SSHSIG.Hash.SHA512, message, policy.counter(42)));
+        Assert.expectThrows(SignatureException.class, () -> web.verify("file", SSHSIG.Hash.SHA512, message, FIDOPolicy.VERIFY.origin("https://example.org")));
+        Assert.expectThrows(SignatureException.class, () -> web.verify("file", SSHSIG.Hash.SHA512, message, FIDOPolicy.TOUCH.forbid(FIDOFlag.USER_VERIFIED)));
+
+        var raw = Signature.getInstance(web.signature().type());
+        raw.setParameter(policy);
+        raw.initVerify(signer.identity().getKey());
+        raw.update(web.dtbs("file", SSHSIG.Hash.SHA512, SSHSIG.Hash.SHA512.digest().digest(message)));
+        Assert.assertTrue(raw.verify(web.signature().toBytes()));
+        raw.setParameter(policy.counter(42));
+        raw.update(web.dtbs("file", SSHSIG.Hash.SHA512, SSHSIG.Hash.SHA512.digest().digest(message)));
+        Assert.expectThrows(SignatureException.class, () -> raw.verify(web.signature().toBytes()));
     }
 
     @Test
