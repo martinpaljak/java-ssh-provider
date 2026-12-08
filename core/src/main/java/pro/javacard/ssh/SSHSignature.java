@@ -158,10 +158,13 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
     }
 
-    public record FIDOPayload(SSHSignaturePayload<?> signature, byte flags,
+    public record FIDOPayload(SSHSignaturePayload<?> signature, int flags,
                               long counter) implements SSHSignaturePayload<FIDOPayload> {
 
         public FIDOPayload {
+            if ((flags & ~0xFF) != 0) {
+                throw new IllegalArgumentException("Flags must be one byte: " + flags);
+            }
             if (counter < 0 || counter > 0xFFFFFFFFL) {
                 throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
             }
@@ -170,7 +173,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         public static Parser<FIDOPayload> parser(Parser<? extends SSHSignaturePayload<?>> signatureParser) {
             return src -> {
                 var signature = signatureParser.fromByteBuffer(src);
-                var flags = src.get();
+                var flags = src.get() & 0xFF;
                 var counter = Integer.toUnsignedLong(src.getInt());
                 return new FIDOPayload(signature, flags, counter);
             };
@@ -195,12 +198,15 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
     }
 
     // NOTE: no re-use of FIDOPayload because records can not be extended
-    public record WebAuthnPayload(SSHSignaturePayload<?> signature, byte flags,
+    public record WebAuthnPayload(SSHSignaturePayload<?> signature, int flags,
                                   long counter,
                                   String origin,
                                   String clientdata,
                                   byte[] extensions) implements SSHSignaturePayload<WebAuthnPayload> {
         public WebAuthnPayload {
+            if ((flags & ~0xFF) != 0) {
+                throw new IllegalArgumentException("Flags must be one byte: " + flags);
+            }
             if (counter < 0 || counter > 0xFFFFFFFFL) {
                 throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
             }
@@ -212,7 +218,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                 if (!(signature instanceof ECDSAPayload)) {
                     throw new IllegalArgumentException("Invalid signature type for WebAuthn: " + signature);
                 }
-                var flags = src.get();
+                var flags = src.get() & 0xFF;
                 var counter = Integer.toUnsignedLong(src.getInt());
                 var origin = SSHWireFormat.get_safe_string(src);
                 var clientDataJSON = SSHWireFormat.get_string(src);
@@ -247,7 +253,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         return "SSHSignature[" + type + "=" + Helpers.toHex(payload.toNative()) + "]";
     }
 
-    public static byte[] dtbs_fido(byte[] message, byte[] appdata, byte flags, long counter) {
+    public static byte[] dtbs_fido(byte[] message, byte[] appdata, int flags, long counter) {
         if (counter < 0 || counter > 0xFFFFFFFFL) {
             throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
         }
@@ -270,7 +276,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         return Objects.requireNonNull(URI.create(origin).getHost(), "Could not parse origin for host").getBytes(StandardCharsets.UTF_8);
     }
 
-    public static byte[] dtbs_webauthn(byte[] message, String origin, byte flags, long counter) {
+    public static byte[] dtbs_webauthn(byte[] message, String origin, int flags, long counter) {
         var clientdata = webauthn_clientdata(message, origin).getBytes(StandardCharsets.UTF_8);
         return dtbs_fido(clientdata, webauthn_appdata(origin), flags, counter);
     }
