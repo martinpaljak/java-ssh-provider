@@ -25,14 +25,14 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
     @SuppressWarnings("ImmutableEnumChecker")
     public enum SigConf {
-        ED25519("ssh-ed25519", Ed25519Payload.PARSER, "Ed25519", KeyConf.ED25519),
+        ED25519("ssh-ed25519", RawPayload.PARSER, "Ed25519", KeyConf.ED25519),
         ECDSA256("ecdsa-sha2-nistp256", ECDSAPayload.PARSER, "SHA256withECDSA", KeyConf.SECP256R1),
         ECDSA384("ecdsa-sha2-nistp384", ECDSAPayload.PARSER, "SHA384withECDSA", KeyConf.SECP384R1),
         ECDSA521("ecdsa-sha2-nistp521", ECDSAPayload.PARSER, "SHA512withECDSA", KeyConf.SECP521R1),
-        RSA256("rsa-sha2-256", RSAPayload.PARSER, "SHA256withRSA", KeyConf.RSA),
-        RSA512("rsa-sha2-512", RSAPayload.PARSER, "SHA512withRSA", KeyConf.RSA),
+        RSA256("rsa-sha2-256", RawPayload.PARSER, "SHA256withRSA", KeyConf.RSA),
+        RSA512("rsa-sha2-512", RawPayload.PARSER, "SHA512withRSA", KeyConf.RSA),
         // FIDO signature types overlay the SSH signature types
-        FIDOED25519("sk-ssh-ed25519@openssh.com", FIDOPayload.parser(Ed25519Payload.PARSER), ED25519.javasig, KeyConf.FIDO_ED25519),
+        FIDOED25519("sk-ssh-ed25519@openssh.com", FIDOPayload.parser(RawPayload.PARSER), ED25519.javasig, KeyConf.FIDO_ED25519),
         FIDOECDSA256("sk-ecdsa-sha2-nistp256@openssh.com", FIDOPayload.parser(ECDSAPayload.PARSER), ECDSA256.javasig, KeyConf.FIDO_SECP256R1),
         WEBAUTHNECDSA256("webauthn-sk-ecdsa-sha2-nistp256@openssh.com", WebAuthnPayload.parser(ECDSAPayload.PARSER), ECDSA256.javasig, KeyConf.FIDO_SECP256R1);
 
@@ -84,12 +84,13 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
     }
 
-    public sealed interface SSHSignaturePayload<T> extends SSHSerializable<T> permits ECDSAPayload, Ed25519Payload, FIDOPayload, RSAPayload, WebAuthnPayload {
+    public sealed interface SSHSignaturePayload<T> extends SSHSerializable<T> permits ECDSAPayload, FIDOPayload, RawPayload, WebAuthnPayload {
         byte[] toNative();
     }
 
-    public record Ed25519Payload(byte[] bytes) implements SSHSignaturePayload<Ed25519Payload> {
-        public static final Parser<Ed25519Payload> PARSER = src -> new Ed25519Payload(SSHWireFormat.get_bytes(src));
+    // A signature that SSH carries as is: EdDSA, RSA, ML-DSA.
+    public record RawPayload(byte[] bytes) implements SSHSignaturePayload<RawPayload> {
+        public static final Parser<RawPayload> PARSER = src -> new RawPayload(SSHWireFormat.get_bytes(src));
 
         @Override
         public byte[] toBytes() {
@@ -98,21 +99,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
         @Override
         public byte[] toNative() {
-            return bytes();
-        }
-    }
-
-    public record RSAPayload(byte[] bytes) implements SSHSignaturePayload<RSAPayload> {
-        public static final Parser<RSAPayload> PARSER = src -> new RSAPayload(SSHWireFormat.get_bytes(src));
-
-        @Override
-        public byte[] toBytes() {
-            return SSHWireFormat.bytes(bytes);
-        }
-
-        @Override
-        public byte[] toNative() {
-            return bytes().clone();
+            return bytes.clone();
         }
     }
 
@@ -142,8 +129,8 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         }
     }
 
-    public record FIDOPayload<S extends SSHSignaturePayload<S>>(S signature, byte flags,
-                                                                long counter) implements SSHSignaturePayload<FIDOPayload<S>> {
+    public record FIDOPayload(SSHSignaturePayload<?> signature, byte flags,
+                              long counter) implements SSHSignaturePayload<FIDOPayload> {
 
         public FIDOPayload {
             if (counter < 0 || counter > 0xFFFFFFFFL) {
@@ -151,23 +138,12 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
             }
         }
 
-        public static <S extends SSHSignaturePayload<S>> Parser<FIDOPayload<S>> parser(Parser<S> signatureParser) {
-            return new Parser<>() {
-                @Override
-                public FIDOPayload<S> fromByteBuffer(ByteBuffer src) {
-                    var signature = signatureParser.fromByteBuffer(src);
-                    if (!isValidSignature(signature)) {
-                        throw new IllegalArgumentException("Invalid signature type for FIDO");
-                    }
-                    var flags = src.get();
-                    var counter = Integer.toUnsignedLong(src.getInt());
-                    return new FIDOPayload<>(signature, flags, counter);
-                }
-
-                private boolean isValidSignature(S signature) {
-                    return signature instanceof ECDSAPayload ||
-                            signature instanceof Ed25519Payload;
-                }
+        public static Parser<FIDOPayload> parser(Parser<? extends SSHSignaturePayload<?>> signatureParser) {
+            return src -> {
+                var signature = signatureParser.fromByteBuffer(src);
+                var flags = src.get();
+                var counter = Integer.toUnsignedLong(src.getInt());
+                return new FIDOPayload(signature, flags, counter);
             };
         }
 
@@ -190,18 +166,18 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
     }
 
     // NOTE: no re-use of FIDOPayload because records can not be extended
-    public record WebAuthnPayload<S extends SSHSignaturePayload<S>>(S signature, byte flags,
-                                                                    long counter,
-                                                                    String origin,
-                                                                    String clientdata,
-                                                                    byte[] extensions) implements SSHSignaturePayload<WebAuthnPayload<S>> {
+    public record WebAuthnPayload(SSHSignaturePayload<?> signature, byte flags,
+                                  long counter,
+                                  String origin,
+                                  String clientdata,
+                                  byte[] extensions) implements SSHSignaturePayload<WebAuthnPayload> {
         public WebAuthnPayload {
             if (counter < 0 || counter > 0xFFFFFFFFL) {
                 throw new IllegalArgumentException("Counter must be a 32-bit unsigned integer: " + counter);
             }
         }
 
-        public static <S extends SSHSignaturePayload<S>> Parser<WebAuthnPayload<S>> parser(Parser<S> signatureParser) {
+        public static Parser<WebAuthnPayload> parser(Parser<? extends SSHSignaturePayload<?>> signatureParser) {
             return src -> {
                 var signature = signatureParser.fromByteBuffer(src);
                 if (!(signature instanceof ECDSAPayload)) {
@@ -212,7 +188,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                 var origin = SSHWireFormat.get_safe_string(src);
                 var clientDataJSON = SSHWireFormat.get_string(src);
                 var extensions = SSHWireFormat.get_bytes(src);
-                return new WebAuthnPayload<>(signature, flags, counter, origin, clientDataJSON, extensions);
+                return new WebAuthnPayload(signature, flags, counter, origin, clientDataJSON, extensions);
             };
         }
 
@@ -300,7 +276,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
         log.info("Verifying %s with %s".formatted(type, sshkey));
 
         var dtbv = switch (payload) {
-            case FIDOPayload<?> fidosig -> {
+            case FIDOPayload fidosig -> {
                 switch (sshkey.getContainer()) {
                     case SSHPublicKey.SSHFIDOPublicKey fidopub -> {
                         yield dtbs_fido(message, fidopub.appdata(), fidosig.flags(), fidosig.counter());
@@ -308,7 +284,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                     default -> throw new InvalidKeyException("FIDO signatures require a FIDO public key");
                 }
             }
-            case WebAuthnPayload<?> webauthsig -> {
+            case WebAuthnPayload webauthsig -> {
                 switch (sshkey.getContainer()) {
                     case SSHPublicKey.SSHFIDOPublicKey fidopub when fidopub.key() instanceof SSHPublicKey.SSHECPublicKey -> {
                         if (!webauthn_clientdata_check(webauthsig.clientdata(), message, webauthsig.origin())) {
