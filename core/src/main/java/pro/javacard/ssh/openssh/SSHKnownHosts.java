@@ -14,12 +14,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.*;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 // See https://man.openbsd.org/sshd.8#SSH_KNOWN_HOSTS_FILE_FORMAT
 // See https://man.openbsd.org/ssh.1#VERIFYING_HOST_KEYS
 public final class SSHKnownHosts {
+    private static final Logger log = Logger.getLogger(SSHKnownHosts.class.getName());
 
     static final String CERT_AUTHORITY = "cert-authority";
     static final String REVOKED = "revoked";
@@ -32,22 +34,25 @@ public final class SSHKnownHosts {
                     "(?:\\s+(?<comment>.*))?$"
     );
 
-    final LinedConfigFile<HostsFileEntry> config;
+    private final List<HostsFileEntry> entries;
 
+    // Empty lines and lines that start with # are comments. A line that does not parse is skipped.
     public SSHKnownHosts(List<String> lines) {
-        config = new LinedConfigFile<>(lines, SSHKnownHosts::parseLine);
+        entries = Helpers.parseLines(lines, SSHKnownHosts::parseLine, log);
+    }
+
+    public List<HostsFileEntry> entries() {
+        return entries;
     }
 
     public interface HostsFileEntry {
-        String toNormalizedString();
-
         boolean matches(String name);
 
         SSHIdentity key();
     }
 
     public List<HostsFileEntry> matchByName(String name) {
-        return config.entries().filter(e -> e.matches(name)).toList();
+        return entries.stream().filter(e -> e.matches(name)).toList();
     }
 
     public static SSHKnownHosts parse(String s) throws IOException {
@@ -82,7 +87,7 @@ public final class SSHKnownHosts {
             if (parts.length == 4) {  // Format: |1|salt|hash
                 var salt = Base64.getDecoder().decode(parts[2]);
                 var hash = Base64.getDecoder().decode(parts[3]);
-                return new HashedHostEntry(line, 1, salt, hash, k);
+                return new HashedHostEntry(1, salt, hash, k);
             } else {
                 throw new IllegalArgumentException("invalid number of parts in hashed hostname");
             }
@@ -93,18 +98,17 @@ public final class SSHKnownHosts {
 
             if (marker != null) {
                 return switch (marker) {
-                    case CERT_AUTHORITY -> new CertAuthorityEntry(line, hosts, k);
-                    case REVOKED -> new RevokedKeyEntry(line, hosts, k);
+                    case CERT_AUTHORITY -> new CertAuthorityEntry(hosts, k);
+                    case REVOKED -> new RevokedKeyEntry(hosts, k);
                     default -> throw new IllegalArgumentException("unknown marker " + marker);
                 };
             } else {
-                return new KnownHostsEntry(line, hosts, k);
+                return new KnownHostsEntry(hosts, k);
             }
         }
     }
 
-    record HashedHostEntry(String line, int version, byte[] salt, byte[] hash,
-                           SSHIdentity key) implements HostsFileEntry {
+    record HashedHostEntry(int version, byte[] salt, byte[] hash, SSHIdentity key) implements HostsFileEntry {
         @Override
         public boolean matches(String host) {
             try {
@@ -116,21 +120,9 @@ public final class SSHKnownHosts {
                 throw new RuntimeException(e);
             }
         }
-
-        @Override
-        public String toNormalizedString() {
-            return "|%d|%s|%s %s".formatted(version, Helpers.base64(salt), Helpers.base64(hash), key.asString());
-        }
     }
 
-    public record KnownHostsEntry(String line, List<String> hosts,
-                                  SSHIdentity key) implements HostsFileEntry {
-
-        @Override
-        public String toNormalizedString() {
-            return String.join(",", hosts) +
-                    " " + key.asString();
-        }
+    public record KnownHostsEntry(List<String> hosts, SSHIdentity key) implements HostsFileEntry {
 
         @Override
         public boolean matches(String name) {
@@ -138,15 +130,7 @@ public final class SSHKnownHosts {
         }
     }
 
-    public record RevokedKeyEntry(String line, List<String> hosts,
-                                  SSHIdentity key) implements HostsFileEntry {
-        @Override
-        public String toNormalizedString() {
-            return "@" + REVOKED + " " +
-                    String.join(",", hosts) +
-                    " " + key.asString();
-        }
-
+    public record RevokedKeyEntry(List<String> hosts, SSHIdentity key) implements HostsFileEntry {
         @Override
         public boolean matches(String name) {
             // TODO: implement
@@ -154,25 +138,12 @@ public final class SSHKnownHosts {
         }
     }
 
-    public record CertAuthorityEntry(String line, List<String> hosts,
-                                     SSHIdentity key) implements HostsFileEntry {
-        @Override
-        public String toNormalizedString() {
-            return "@" + CERT_AUTHORITY + " " +
-                    String.join(",", hosts) +
-                    " " + key.asString();
-        }
-
+    public record CertAuthorityEntry(List<String> hosts, SSHIdentity key) implements HostsFileEntry {
         @Override
         public boolean matches(String name) {
             // TODO: implement
             return SSHPatternMatcher.matches(name, hosts());
         }
-    }
-
-    // Return a tidy version of the config file.
-    public String tidy() {
-        return String.join("\n", config.entries().map(HostsFileEntry::toNormalizedString).toList());
     }
 
     public boolean isPattern(String s) {
@@ -184,7 +155,7 @@ public final class SSHKnownHosts {
     }
 
     public Set<String> findNames(SSHIdentity identity) {
-        return config.entries().filter(KnownHostsEntry.class::isInstance)
+        return entries.stream().filter(KnownHostsEntry.class::isInstance)
                 .map(KnownHostsEntry.class::cast)
                 .filter(h -> h.key().equals(identity))
                 .map(KnownHostsEntry::hosts)
@@ -195,13 +166,9 @@ public final class SSHKnownHosts {
                 }).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    public LinedConfigFile<HostsFileEntry> getConfig() {
-        return config;
-    }
-
     @Override
     public String toString() {
         // TLC: this .count() approach is not very efficient
-        return "[known_hosts file with %d entries]".formatted(config.entries().count());
+        return "[known_hosts file with %d entries]".formatted(entries.size());
     }
 }

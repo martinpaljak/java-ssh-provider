@@ -8,10 +8,14 @@ import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
 import java.security.spec.*;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.logging.Logger;
 
 public final class Helpers {
 
@@ -111,6 +115,23 @@ public final class Helpers {
     // BEGIN line, base64 of data in lines of 64 characters as in PEM (RFC 7468), END line; each line ends with \n
     public static String armor(String begin, byte[] data, String end) {
         return String.join("\n", begin, Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(data), end) + "\n";
+    }
+
+    // Parses the lines of a file like known_hosts. Empty lines and lines that start with # are comments.
+    // A line that does not parse is skipped.
+    public static <T> List<T> parseLines(List<String> lines, Function<String, T> parser, Logger log) {
+        var parsed = new ArrayList<T>();
+        for (var line : lines) {
+            if (line.isBlank() || line.trim().startsWith("#")) {
+                continue;
+            }
+            try {
+                parsed.add(parser.apply(line));
+            } catch (IllegalArgumentException e) {
+                log.warning("Skipping line: " + e.getMessage());
+            }
+        }
+        return List.copyOf(parsed);
     }
 
     public static byte[] reverse(byte[] d) {

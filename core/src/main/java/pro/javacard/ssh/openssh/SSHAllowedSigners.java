@@ -33,10 +33,10 @@ public final class SSHAllowedSigners {
     static final String VALID_BEFORE = "valid-before";
     static final String CERT_AUTHORITY = "cert-authority";
 
-    final LinedConfigFile<AllowedSignersEntry> config;
+    private final List<AllowedSignersEntry> entries;
 
-    public LinedConfigFile<AllowedSignersEntry> getConfig() {
-        return config;
+    public List<AllowedSignersEntry> entries() {
+        return entries;
     }
 
     public sealed interface AllowedSignersEntry permits KeyEntry, CertAuthorityEntry {
@@ -179,8 +179,9 @@ public final class SSHAllowedSigners {
         }
     }
 
+    // Empty lines and lines that start with # are comments. A line that does not parse is skipped.
     private SSHAllowedSigners(List<String> lines) {
-        config = new LinedConfigFile<>(lines, SSHAllowedSigners::parseLine);
+        entries = Helpers.parseLines(lines, SSHAllowedSigners::parseLine, log);
     }
 
     public static SSHAllowedSigners parse(String s) throws IOException {
@@ -310,7 +311,7 @@ public final class SSHAllowedSigners {
     // Get all valid entries at a given time, matching both principal and namespace
     public List<AllowedSignersEntry> validEntries(String principal, String namespace, Clock clock) {
         var now = clock.instant().atZone(clock.getZone());
-        return config.entries()
+        return entries.stream()
                 .filter(e -> principal == null || SSHPatternMatcher.matches(principal, e.principals()))
                 .filter(e -> e.getOption(Option.Namespaces.class)
                         .map(ns -> SSHPatternMatcher.matches(namespace, ns.values()))

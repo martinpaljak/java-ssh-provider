@@ -37,7 +37,7 @@ public class AllowedSignersTest {
                 """;
 
         var f = SSHAllowedSigners.parse(s);
-        var r = f.getConfig().entries().toList();
+        var r = f.entries();
         Assert.assertEquals(r.size(), 3);
         var e1 = r.getFirst();
         Assert.assertEquals(e1.principals(), List.of("martin@martinpaljak.net"));
@@ -56,7 +56,6 @@ public class AllowedSignersTest {
         var found = f.validEntries("martin@martinpaljak.net", "git", time);
         Assert.assertEquals(found.size(), 1);
         found.forEach(System.out::println);
-        f.getConfig().forEach(System.out::println);
 
         var key = identity("/k/ed25519.pub");
         var caP256 = identity("/k/ca_p256.pub");

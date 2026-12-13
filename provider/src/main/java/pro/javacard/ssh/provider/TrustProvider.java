@@ -31,7 +31,7 @@ public final class TrustProvider {
         if (when.isBefore(cert.notBefore()) || !when.isBefore(cert.notAfter())) {
             return false;
         }
-        var entries = allowedSigners.getConfig().entries()
+        var entries = allowedSigners.entries().stream()
                 .filter(e -> e.getOption(SSHAllowedSigners.Option.ValidAfter.class)
                         .map(t -> !when.isBefore(t.timestamp().toInstant()) && !cert.notBefore().isBefore(t.timestamp().toInstant()))
                         .orElse(true))
@@ -60,7 +60,7 @@ public final class TrustProvider {
 
     // give a list of principal patterns who can sign in a namespace at given time
     public List<String> whoCan(String namespace, Instant when) {
-        List<String> principals = allowedSigners.getConfig().entries()
+        List<String> principals = allowedSigners.entries().stream()
                 .filter(e -> e.getOption(SSHAllowedSigners.Option.ValidAfter.class)
                         .map(t -> !when.isBefore(t.timestamp().toInstant()))
                         .orElse(true))

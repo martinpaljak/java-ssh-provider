@@ -19,31 +19,17 @@ public class KnownHostsTests {
     public void testKnownHosts() throws Exception {
         var sample = new String(getClass().getResourceAsStream("known_hosts1.txt").readAllBytes());
         var r = SSHKnownHosts.parse(sample);
-        //Assert.assertEquals(r.size(), 10);
-        Assert.assertEquals(r.getConfig().size(), 26);
-        //Assert.assertEquals(r.getConfig().toString().trim(), sample.trim()); // NOTE: will fail on windows.
-
-        r.getConfig().forEach(e -> System.out.println(e.getClass().getSimpleName()));
+        Assert.assertEquals(r.entries().size(), 7);
         var match = r.matchByName("172.16.51.130");
         Assert.assertFalse(match.isEmpty());
         System.out.println(match);
-
-        System.out.println(r.tidy());
-        System.out.println(r);
     }
 
     @Test
     public void testOpenSSHKnownHosts() throws Exception {
         var sample = new String(getClass().getResourceAsStream("openssh_known_hosts.txt").readAllBytes());
         var r = SSHKnownHosts.parse(sample);
-        var result = r.toString();
-        //Assert.assertEquals(r.getKnownHosts().size(), 35);
-        //Assert.assertEquals(r.getAllEntries().size(), 50);
-        //Assert.assertEquals(r.getConfig().toString().trim(), sample.trim());
-
-        r.getConfig().forEach(System.out::println);
-        System.out.println("Comments etc");
-        System.out.println(r.tidy());
+        Assert.assertEquals(r.entries().size(), 23);
     }
 
     @Test
