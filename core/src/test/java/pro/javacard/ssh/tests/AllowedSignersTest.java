@@ -82,7 +82,7 @@ public class AllowedSignersTest {
     }
 
     static SSHIdentity identity(String resource) throws IOException {
-        return SSHIdentity.fromString(TestUtils.resourceString(resource)).real();
+        return SSHIdentity.fromString(TestUtils.resourceString(resource));
     }
 
     @Test

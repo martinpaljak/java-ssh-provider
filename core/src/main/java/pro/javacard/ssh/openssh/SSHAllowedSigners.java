@@ -330,10 +330,9 @@ public final class SSHAllowedSigners {
 
     // Get the entry that allows this signer: the key itself, or for a certificate the CA that issued it
     public Optional<AllowedSignersEntry> allows(SSHIdentity signer, String principal, String namespace, Clock clock) {
-        var real = signer.real();
         final Class<? extends AllowedSignersEntry> type;
         final SSHIdentity key;
-        if (real instanceof SSHCertificate cert) {
+        if (signer instanceof SSHCertificate cert) {
             // Principals in the file are patterns, the ones in a certificate are names
             if (!cert.valid(clock) || (principal != null && !cert.getPrincipals().contains(principal))) {
                 return Optional.empty();
@@ -342,7 +341,7 @@ public final class SSHAllowedSigners {
             key = cert.getSignatureKey();
         } else {
             type = KeyEntry.class;
-            key = real;
+            key = signer;
         }
         return validEntries(principal, namespace, clock).stream()
                 .filter(type::isInstance)

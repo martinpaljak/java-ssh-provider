@@ -49,6 +49,6 @@ public record UserAuthPayload(byte[] dtbs, String username, String connection, S
     public String pattern() {
         // TLC: this is not for matching, as for that we need to know the name, but that resolving is left for the upper layer.
         // NOTE: OpenSSH always reports the host _key_ even if using certificates.
-        return "auth:" + username + "@" + (serverhost == null ? "" : (serverhost.isOpaque() ? serverhost : serverhost.getKey()).getFingerprint());
+        return "auth:" + username + "@" + (serverhost == null ? "" : serverhost.getKeyFingerprint());
     }
 }

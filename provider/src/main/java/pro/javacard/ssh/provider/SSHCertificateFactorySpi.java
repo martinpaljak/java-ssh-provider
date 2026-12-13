@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.provider;
 
+import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 
 import java.io.IOException;
@@ -19,7 +20,10 @@ public class SSHCertificateFactorySpi extends CertificateFactorySpi {
     public Certificate engineGenerateCertificate(InputStream inStream) throws CertificateException {
         try {
             // TODO: x509
-            return SSHIdentity.fromByteBuffer(ByteBuffer.wrap(inStream.readAllBytes())).asCert().orElseThrow(() -> new CertificateException("Not a SSH certificate"));
+            if (SSHIdentity.fromByteBuffer(ByteBuffer.wrap(inStream.readAllBytes())) instanceof SSHCertificate cert) {
+                return cert;
+            }
+            throw new CertificateException("Not a SSH certificate");
         } catch (IOException e) {
             throw new CertificateException(e);
         }

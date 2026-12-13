@@ -2,62 +2,35 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh;
 
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.regex.Pattern;
 
-// A wrapper around an SSHIdentity that includes a comment. It equals with the wrapped identity, sans comment.
-public record SSHIdentityWithComment<T extends SSHIdentity>(T identity, String comment) implements SSHIdentity {
+// An identity and the comment of the line or agent entry it came from; the comment is empty if there is none.
+// It is not an identity itself.
+public record SSHIdentityWithComment(SSHIdentity identity, String comment) {
+    private static final Pattern LINE = Pattern.compile("^(\\S+)\\s+(\\S+)(?:\\s+(.*))?\\R?$");
 
     public SSHIdentityWithComment {
         Objects.requireNonNull(identity);
+        Objects.requireNonNull(comment);
+    }
 
-        // NOTE: might not be "correct" but is probably DWIM, as the only place where comments are
-        // normally located is at the end of the line in files like known_hosts
-        if (comment != null && comment.isBlank()) {
-            comment = null;
+    // Parses "type base64 [comment]", as in ~/.ssh/*.pub. These come from safe sources (local filesystem)
+    public static SSHIdentityWithComment fromString(String line) {
+        var matcher = LINE.matcher(line.trim());
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Invalid identity line: " + line);
         }
+        var identity = SSHIdentity.fromByteBuffer(ByteBuffer.wrap(Base64.getDecoder().decode(matcher.group(2))));
+        if (!identity.getSSHType().equals(matcher.group(1))) {
+            throw new IllegalArgumentException("mismatching key type: %s vs %s".formatted(matcher.group(1), identity.getSSHType()));
+        }
+        return new SSHIdentityWithComment(identity, matcher.group(3) == null ? "" : matcher.group(3));
     }
 
-    @Override
-    public String getSSHType() {
-        return identity.getSSHType();
-    }
-
-    @Override
-    public byte[] toBytes() {
-        return identity.toBytes();
-    }
-
-    @Override
-    public byte[] getHash() {
-        return identity.getHash();
-    }
-
-    @Override
-    public SSHPublicKey getKey() {
-        return identity.getKey();
-    }
-
-    @Override
     public String asString() {
-        return comment == null ? identity.asString() : identity().asString() + " " + comment;
-    }
-
-    @Override
-    public Optional<String> getComment() {
-        return Optional.ofNullable(comment);
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (obj instanceof SSHIdentity that) {
-            return identity.equals(that);
-        }
-        return false;
-    }
-
-    @Override
-    public int hashCode() {
-        return identity.hashCode();
+        return comment.isEmpty() ? identity.asString() : identity.asString() + " " + comment;
     }
 }

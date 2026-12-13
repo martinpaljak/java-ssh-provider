@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 package pro.javacard.ssh.provider;
 
+import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.openssh.SSHAllowedSigners;
 import pro.javacard.ssh.openssh.SSHPatternMatcher;
 import pro.javacard.ssh.openssh.SSHSIG;
@@ -21,11 +22,9 @@ public final class TrustProvider {
 
     // Assumes a certificate. authorization based on identity is done elsewhere
     public boolean can(SSHSIG sig, String namespace, Instant when) {
-        var optcert = sig.signer().asCert();
-        if (optcert.isEmpty()) {
+        if (!(sig.signer() instanceof SSHCertificate who)) {
             return false;
         }
-        var who = optcert.get();
         var cert = who.getPayload();
 
 

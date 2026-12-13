@@ -7,6 +7,8 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
+import pro.javacard.ssh.SSHIdentityWithComment;
+import pro.javacard.ssh.SSHOpaqueIdentity;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSigner;
 import pro.javacard.ssh.SSHUnknownTypeException;
@@ -87,9 +89,10 @@ public class TestCertificates {
     public void testOpaque() throws Exception {
         for (var name : List.of("/openssh-testdata/dsa.pub", "/opaque/ed25519_ca_ed448-cert.pub")) {
             var line = TestUtils.resourceString(name).trim();
-            var identity = SSHIdentity.from(line);
-            Assert.assertTrue(identity.isOpaque(), name);
-            Assert.assertEquals(identity.asString(), line);
+            var entry = SSHIdentityWithComment.fromString(line);
+            var identity = entry.identity();
+            Assert.assertTrue(identity instanceof SSHOpaqueIdentity, name);
+            Assert.assertEquals(entry.asString(), line);
             Assert.assertEquals(SSHIdentity.from(identity.toBytes()), identity);
             Assert.assertThrows(SSHUnknownTypeException.class, identity::getKey);
         }

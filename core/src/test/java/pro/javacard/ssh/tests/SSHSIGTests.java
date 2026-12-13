@@ -94,7 +94,7 @@ public class SSHSIGTests {
         for (var name : new String[]{"mldsa44", "mldsa65", "mldsa87"}) {
             var line = TestUtils.resourceString("/mldsa/" + name + ".pub").trim();
             var pubkey = SSHIdentity.from(line);
-            Assert.assertEquals(pubkey.real().asString(), line.substring(0, line.lastIndexOf(' ')), name);
+            Assert.assertEquals(pubkey.asString(), line.substring(0, line.lastIndexOf(' ')), name);
 
             var sig = SSHSIG.from(TestUtils.resourceString("/mldsa/" + name + ".sig"));
             Assert.assertEquals(SSHSIG.from(sig.toArmored()).toBytes(), sig.toBytes(), name);

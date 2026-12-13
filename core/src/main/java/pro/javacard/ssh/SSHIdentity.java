@@ -16,12 +16,10 @@ import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
-import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
-public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComment, SSHOpaqueIdentity, SSHPublicKey, SSHX509Certificate {
+public sealed interface SSHIdentity permits SSHCertificate, SSHOpaqueIdentity, SSHPublicKey, SSHX509Certificate {
     Logger log = Logger.getLogger(SSHIdentity.class.getName());
 
     // Parses a SSHPublicKey or SSHCertificate _without_ the comment.
@@ -65,30 +63,9 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
         }
     }
 
-    // Parse a plain public key. These come from safe sources (local filesystem)
+    // Parses "type base64 [comment]" and drops the comment
     static SSHIdentity fromString(String line) throws IllegalArgumentException {
-        line = line.trim();
-
-        final var regex = "^(\\S+)\\s+(\\S+)(?:\\s+(.*))?\\R?$";
-
-        var pattern = Pattern.compile(regex);
-        var matcher = pattern.matcher(line);
-        if (matcher.matches()) {
-            log.log(Level.FINE, "loading string identity: %s".formatted(matcher.group(1)));
-            var key = Base64.getDecoder().decode(matcher.group(2));
-            var buffer = ByteBuffer.wrap(key);
-            var identity = fromByteBuffer(buffer);
-            if (!identity.getSSHType().equals(matcher.group(1))) {
-                throw new IllegalArgumentException("mismatching key type: %s vs %s".formatted(matcher.group(1), identity.getSSHType()));
-            }
-            if (matcher.groupCount() > 2) {
-                return identity.withComment(matcher.group(3));
-            } else {
-                return identity;
-            }
-        } else {
-            throw new IllegalArgumentException("Invalid identity line: " + line);
-        }
+        return SSHIdentityWithComment.fromString(line).identity();
     }
 
     static SSHIdentity from(Object o) {
@@ -133,58 +110,16 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
     // NOTE: we leave getPublicKey() for SSHCertificate for it to be able to subclass Certificate
     SSHPublicKey getKey();
 
-    default Optional<String> getComment() {
-        return Optional.empty();
-    }
-
     default String getFingerprint() {
         return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(getHash());
     }
 
-    // Add a comment to any identity.
-    default SSHIdentityWithComment<? extends SSHIdentity> withComment(String comment) {
-        // NOTE: multiple withComment() calls will always wrap the original identity
-        return new SSHIdentityWithComment<>(this instanceof SSHIdentityWithComment<?> with ? with.identity() : this, comment);
+    // The fingerprint that OpenSSH shows: of the key, also for a certificate. For an unknown type, of all its bytes.
+    default String getKeyFingerprint() {
+        return getKey().getFingerprint();
     }
 
-    // Returns the true type of the identity, even if wrapped with a comment
-    default SSHIdentity real() {
-        return this instanceof SSHIdentityWithComment<?> with ? with.identity() : this;
-    }
-
-    // Type mangling helpers
-    default <T extends SSHIdentity> Optional<T> as(Class<T> clazz) {
-        //var real = this instanceof SSHIdentityWithComment<?> with ? with.identity() : this;
-        var real = real();
-        return clazz.isInstance(real) ? Optional.of(clazz.cast(real)) : Optional.empty();
-    }
-
-    // True if the type is not known: no key, only bytes, type, fingerprint and comment
-    default boolean isOpaque() {
-        return real() instanceof SSHOpaqueIdentity;
-    }
-
-    default boolean isKey() {
-        return as(SSHPublicKey.class).isPresent();
-    }
-
-    default Optional<SSHPublicKey> asKey() {
-        return as(SSHPublicKey.class);
-    }
-
-    default boolean isX509() {
-        return as(SSHX509Certificate.class).isPresent();
-    }
-
-    default Optional<SSHX509Certificate> asX509() {
-        return as(SSHX509Certificate.class);
-    }
-
-    default boolean isCert() {
-        return as(SSHCertificate.class).isPresent();
-    }
-
-    default Optional<SSHCertificate> asCert() {
-        return as(SSHCertificate.class);
+    default SSHIdentityWithComment withComment(String comment) {
+        return new SSHIdentityWithComment(this, comment);
     }
 }

@@ -58,6 +58,6 @@ public final class SignRequest extends AgentMessage<SignRequest> {
 
     @Override
     public String toString() {
-        return parsed.pattern() + " with " + (identity.isOpaque() ? identity : identity.getKey()).getFingerprint();
+        return parsed.pattern() + " with " + identity.getKeyFingerprint();
     }
 }

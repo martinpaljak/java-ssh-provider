@@ -75,8 +75,7 @@ public final class SSHKnownHosts {
             throw new IllegalArgumentException("host/type/key is null: " + line);
         }
 
-        var commentStr = matcher.group("comment");
-        var k = SSHPublicKey.ofTypeFromBytes(keyTypeStr, Helpers.base64(keyStr)).withComment(commentStr);
+        var k = SSHPublicKey.ofTypeFromBytes(keyTypeStr, Helpers.base64(keyStr));
 
         if (hostnamesStr.startsWith("|1|")) {
             var parts = hostnamesStr.split("\\|");

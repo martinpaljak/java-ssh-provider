@@ -3,6 +3,7 @@
 package pro.javacard.ssh.provider;
 
 import pro.javacard.ssh.SSHIdentity;
+import pro.javacard.ssh.SSHPublicKey;
 
 import java.nio.ByteBuffer;
 import java.security.*;
@@ -17,7 +18,10 @@ public class SSHKeyFactorySpi extends KeyFactorySpi {
     @Override
     protected PublicKey engineGeneratePublic(KeySpec keySpec) throws InvalidKeySpecException {
         if (keySpec instanceof EncodedKeySpec blob) {
-            return SSHIdentity.fromByteBuffer(ByteBuffer.wrap(blob.getEncoded())).asKey().orElseThrow(() -> new InvalidKeySpecException("Not a valid public key"));
+            if (SSHIdentity.fromByteBuffer(ByteBuffer.wrap(blob.getEncoded())) instanceof SSHPublicKey key) {
+                return key;
+            }
+            throw new InvalidKeySpecException("Not a valid public key");
         }
         throw new InvalidKeySpecException("Unsupported key spec");
     }

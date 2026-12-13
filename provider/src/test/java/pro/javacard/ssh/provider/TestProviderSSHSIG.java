@@ -171,7 +171,7 @@ public class TestProviderSSHSIG {
         SSHIdentity i = SSHIdentity.fromString(pub);
         log.info("Verifying signature with " + i);
 
-        if (i.real() instanceof SSHCertificate cert) {
+        if (i instanceof SSHCertificate cert) {
             log.info("Certificate: {}", cert);
             // NOTE: this is a hack. SSHCertificate implements PublicKey just to be able to
             // fit into the Java API. Cryptographic verification is done with the key.

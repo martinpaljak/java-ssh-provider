@@ -72,10 +72,6 @@ public final class SSHCertificate extends Certificate implements SSHIdentity, Pu
         }
     }
 
-    public static SSHCertificate of(SSHIdentity i) {
-        return i.as(SSHCertificate.class).orElse(null);
-    }
-
     SSHCertificate(CertificatePayload payload, byte[] blob, int dtbs_len, SSHSignature sig) {
         super("SSH");
         this.payload = payload;

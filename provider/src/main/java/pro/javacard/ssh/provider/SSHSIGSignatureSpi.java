@@ -174,7 +174,7 @@ public final class SSHSIGSignatureSpi extends SignatureSpi {
                     throw new SignatureException("SSHSIG certificate mismatch: " + sshsig.signer() + " != " + cert);
                 }
             } else {
-                if (sshsig.signer().isCert()) {
+                if (sshsig.signer() instanceof SSHCertificate) {
                     log.warning("SSHSIG uses a certificate, but verification is done with a key");
                 }
                 if (!identity.getKey().equals(sshsig.signer().getKey())) {

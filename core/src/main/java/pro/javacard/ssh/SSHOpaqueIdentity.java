@@ -38,6 +38,11 @@ public record SSHOpaqueIdentity(String type, byte[] payload) implements SSHIdent
     }
 
     @Override
+    public String getKeyFingerprint() {
+        return getFingerprint();
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (o instanceof SSHIdentity that) {
             return Arrays.equals(getHash(), that.getHash());

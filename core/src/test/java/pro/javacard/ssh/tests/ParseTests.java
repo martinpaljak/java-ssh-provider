@@ -7,6 +7,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
+import pro.javacard.ssh.SSHIdentityWithComment;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.agent.messages.*;
 import pro.javacard.ssh.dtbs.UserAuthPayload;
@@ -17,7 +18,6 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Base64;
-import java.util.Optional;
 
 public class ParseTests {
 
@@ -72,10 +72,10 @@ public class ParseTests {
         var resp = IdentitiesAnswer.fromByteBuffer(buffer);
         Assert.assertFalse(buffer.hasRemaining());
         Assert.assertEquals(resp.getIdentities().size(), 1);
-        var identity = resp.getIdentities().iterator().next();
-        Assert.assertEquals(identity.getKey().getFingerprint(), "SHA256:TC6B+bBVCFL6Fa4TBib4R8VNnFrAyersUbMWFuK6mwU");
-        Assert.assertEquals(identity.getComment(), Optional.of("martin@sisalik.local"));
-        Assert.assertEquals(identity.getSSHType(), "ssh-ed25519");
+        var entry = resp.getIdentities().getFirst();
+        Assert.assertEquals(entry.identity().getKey().getFingerprint(), "SHA256:TC6B+bBVCFL6Fa4TBib4R8VNnFrAyersUbMWFuK6mwU");
+        Assert.assertEquals(entry.comment(), "martin@sisalik.local");
+        Assert.assertEquals(entry.identity().getSSHType(), "ssh-ed25519");
     }
 
     @Test
@@ -130,9 +130,9 @@ public class ParseTests {
 
         var pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMwy55JpcwPEpe9QmRBVe0PLPWzBXgBejcrKJqUu5Py/ host ca ed25519";
 
-        var identity = SSHIdentity.fromString(pub);
-        Assert.assertEquals(identity.getKey().getFingerprint(), "SHA256:cChPkCiOEeaxzyLoVOfSidTR0AQDL4hC35Qg2HnVPTU");
-        Assert.assertEquals(identity.getComment(), Optional.of("host ca ed25519"));
+        var entry = SSHIdentityWithComment.fromString(pub);
+        Assert.assertEquals(entry.identity().getKey().getFingerprint(), "SHA256:cChPkCiOEeaxzyLoVOfSidTR0AQDL4hC35Qg2HnVPTU");
+        Assert.assertEquals(entry.comment(), "host ca ed25519");
     }
 
     @Test

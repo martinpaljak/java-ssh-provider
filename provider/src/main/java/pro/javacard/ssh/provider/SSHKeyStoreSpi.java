@@ -5,6 +5,9 @@ package pro.javacard.ssh.provider;
 import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHIdentityWithComment;
+import pro.javacard.ssh.SSHOpaqueIdentity;
+import pro.javacard.ssh.SSHPublicKey;
+import pro.javacard.ssh.SSHX509Certificate;
 import pro.javacard.ssh.agent.Sockets;
 import pro.javacard.ssh.agent.messages.*;
 
@@ -154,12 +157,7 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
 
     @Override
     public Enumeration<String> engineAliases() {
-        try {
-            reload(); // TODO: flag if should re-enumerate
-        } catch (CertificateException e) {
-            // Now we have zero entries
-            log.warning("Could not reload identities: " + e.getMessage());
-        }
+        reload(); // TODO: flag if should re-enumerate
 
         return new Enumeration<>() {
             private final Iterator<String> i = entries.keySet().iterator();
@@ -223,11 +221,10 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
         throw new UnsupportedOperationException("SSH agent keystore is read-only, in-memory");
     }
 
-    private Set<SSHIdentityWithComment<? extends SSHIdentity>> fetchIdentities() {
-
+    private List<SSHIdentityWithComment> fetchIdentities() {
         try {
             var reply = runCommand(socket, new RequestIdentities());
-            var found = new LinkedHashSet<SSHIdentityWithComment<?>>();
+            var found = new ArrayList<SSHIdentityWithComment>();
 
             var type = AgentMessage.identify(reply);
             if (type == AgentMessage.SSH_AGENT_IDENTITIES_ANSWER) {
@@ -236,10 +233,10 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
             } else {
                 log.warning("Could not list identities: " + AgentMessage.name(type));
             }
-            return Collections.unmodifiableSet(found);
+            return found;
         } catch (IOException e) {
             log.warning("Could not list identities: " + e.getMessage());
-            return Collections.emptySet();
+            return List.of();
         }
     }
 
@@ -293,50 +290,38 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
         }
     }
 
-    private void reload() throws CertificateException {
+    private void reload() {
         entries.clear();
-        var all = fetchIdentities();
+        var all = fetchIdentities().stream().map(SSHIdentityWithComment::identity).toList();
+        var keys = all.stream().filter(SSHPublicKey.class::isInstance).collect(Collectors.toSet());
 
-        // Extract all keys
-        var keys = all.stream().filter(SSHIdentity::isKey).map(SSHIdentity::getKey).collect(Collectors.toSet());
+        for (var identity : all) {
+            switch (identity) {
+                case SSHOpaqueIdentity opaque -> log.warning("Skipping unknown identity type: " + opaque.getSSHType());
+                case SSHCertificate cert -> certificate(cert, cert.getKey(), keys);
+                case SSHX509Certificate x509 -> certificate(x509, x509.getKey(), keys);
+                case SSHPublicKey key -> {
+                    // plain key, always present
+                    // NOTE: we can't use PrivateKeyEntry here, as it requires a certificate, which we don't have
+                    // NOTE2: trying to fake a DummyCertificate will make Java keytool barf with
+                    // java.lang.NullPointerException: Cannot invoke "java.security.cert.X509Certificate.getIssuerX500Principal()" because "last" is null
+                    // var e = new KeyStore.PrivateKeyEntry(priv, new Certificate[]{new DummyCertificate(signer.getKey())});
 
-        for (var container : all) {
-            var identity = container.identity();
-            if (identity.isOpaque()) {
-                log.warning("Skipping unknown identity type: " + identity.getSSHType());
-                continue;
-            }
-            var priv = new SSHAgentPrivateKey(identity.getKey(), socket);
-
-            if (identity.isCert()) {
-                if (keys.contains(identity.getKey())) {
-                    var cert = SSHCertificate.of(identity);
-                    var e = new KeyStore.PrivateKeyEntry(priv, new Certificate[]{cert});
-                    entries.put(identity.getFingerprint(), e);
+                    // This is the only way to get the key back from the keystore
+                    // keytool will still complain
+                    // Alias name: ...
+                    // Creation date: null
+                    // Unknown Entry Type
+                    entries.put(key.getFingerprint(), new SSHProvider.KeyPairEntry(key, new SSHAgentPrivateKey(key, socket)));
                 }
-            } else if (identity.isX509() && identity.asX509().isPresent()) {
-                if (keys.contains(identity.getKey())) {
-                    var e = new KeyStore.PrivateKeyEntry(priv, new Certificate[]{identity.asX509().get()});
-                    entries.put(identity.getFingerprint(), e);
-                }
-            } else if (identity.isKey()) {
-                // plain key, always present
-                // NOTE: we can't use PrivateKeyEntry here, as it requires a certificate, which we don't have
-                // NOTE2: trying to fake a DummyCertificate will make Java keytool barf with
-                // java.lang.NullPointerException: Cannot invoke "java.security.cert.X509Certificate.getIssuerX500Principal()" because "last" is null
-                // var e = new KeyStore.PrivateKeyEntry(priv, new Certificate[]{new DummyCertificate(signer.getKey())});
-
-                // This is the only way to get the key back from the keystore
-                // keytool will still complain
-                // Alias name: ...
-                // Creation date: null
-                // Unknown Entry Type
-                var e = new SSHProvider.KeyPairEntry(identity.getKey(), priv);
-                entries.put(identity.getFingerprint(), e);
-            } else {
-                throw new CertificateException("Unknown signer type: %s".formatted(identity));
             }
         }
     }
 
+    // A certificate is listed only when the agent also has its key
+    private <T extends Certificate & SSHIdentity> void certificate(T cert, SSHPublicKey key, Set<SSHIdentity> keys) {
+        if (keys.contains(key)) {
+            entries.put(cert.getFingerprint(), new KeyStore.PrivateKeyEntry(new SSHAgentPrivateKey(key, socket), new Certificate[]{cert}));
+        }
+    }
 }

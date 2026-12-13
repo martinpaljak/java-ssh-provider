@@ -4,6 +4,7 @@ package pro.javacard.ssh.openssh;
 
 import pro.javacard.ssh.FIDOPolicy;
 import pro.javacard.ssh.SSHIdentity;
+import pro.javacard.ssh.SSHOpaqueIdentity;
 import pro.javacard.ssh.SSHSignature;
 import pro.javacard.ssh.SSHSigner;
 import pro.javacard.ssh.utils.Helpers;
@@ -211,7 +212,7 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
     }
 
     private SSHIdentity check(byte[] dtbs, FIDOPolicy policy) throws GeneralSecurityException {
-        if (signer.isOpaque()) {
+        if (signer instanceof SSHOpaqueIdentity) {
             throw new InvalidKeyException("Unknown signer type: " + signer.getSSHType());
         }
         if (!signature.verify(dtbs, signer.getKey(), policy)) {
