@@ -9,6 +9,7 @@ import pro.javacard.ssh.SSHCertificate;
 import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHPublicKey;
 import pro.javacard.ssh.SSHSigner;
+import pro.javacard.ssh.SSHUnknownTypeException;
 import pro.javacard.ssh.dtbs.CertificatePayload;
 import pro.javacard.ssh.dtbs.CertificatePayloadBuilder;
 import pro.javacard.ssh.testing.TestUtils;
@@ -79,5 +80,18 @@ public class TestCertificates {
             builder.addExtension("extension-%02d@example.com".formatted(i), new byte[0]);
         }
         Assert.expectThrows(IllegalArgumentException.class, () -> CertificatePayload.PARSER.fromBytes(builder.build(fidoca).dtbs()));
+    }
+
+    // Unknown types, also inside a certificate, stay as they are and have no key
+    @Test
+    public void testOpaque() throws Exception {
+        for (var name : List.of("/openssh-testdata/dsa.pub", "/opaque/ed25519_ca_ed448-cert.pub")) {
+            var line = TestUtils.resourceString(name).trim();
+            var identity = SSHIdentity.from(line);
+            Assert.assertTrue(identity.isOpaque(), name);
+            Assert.assertEquals(identity.asString(), line);
+            Assert.assertEquals(SSHIdentity.from(identity.toBytes()), identity);
+            Assert.assertThrows(SSHUnknownTypeException.class, identity::getKey);
+        }
     }
 }

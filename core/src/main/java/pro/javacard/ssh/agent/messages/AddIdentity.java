@@ -35,7 +35,6 @@ public final class AddIdentity extends AgentMessage<AddIdentity> {
             var pub = SSHIdentity.fromByteBuffer(ByteBuffer.wrap(payload));
             return new AddIdentity(type, pub.withComment(comment));
         } else {
-            // NOTE: the only place where opaque should be instantiated.
             return new AddIdentity(type, new SSHOpaqueIdentity(type, payload).withComment(comment));
         }
     }

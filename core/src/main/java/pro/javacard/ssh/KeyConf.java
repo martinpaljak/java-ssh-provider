@@ -162,7 +162,11 @@ public enum KeyConf {
     }
 
     public static KeyConf fromSSH(String type) {
-        return require(sshtype.get(type), "Unknown SSH public key type: " + type);
+        var conf = sshtype.get(type);
+        if (conf == null) {
+            throw new SSHUnknownTypeException("public key", type);
+        }
+        return conf;
     }
 
     public static KeyConf fromCurve(String curve) {
@@ -174,6 +178,10 @@ public enum KeyConf {
     }
 
     public static KeyConf fromCert(String type) {
-        return require(cert.get(type), "Unknown SSH certificate type: " + type);
+        var conf = cert.get(type);
+        if (conf == null) {
+            throw new SSHUnknownTypeException("certificate", type);
+        }
+        return conf;
     }
 }

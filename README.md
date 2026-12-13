@@ -77,6 +77,8 @@ Assert.assertTrue(sig.verify(signature));
 > [!NOTE]
 > Supported key types are Ed25519, ECDSA, RSA, ML-DSA and FIDO with Ed25519 and ECDSA. DSA keys are _actively rejected_.
 > [Bouncy Castle](https://www.bouncycastle.org/java.html) on the class path is highly recommended, but not required: it adds ML-DSA to a JDK that lacks it (before Java 24).
+>
+> Unknown key and certificate types are kept as opaque blobs: you can list them and write them back, but can't sign or verify with them. The `SSH` KeyStore skips them.
 
 - KeyStore `SSH`
 - Signature of every [signature type](#signatures) below

@@ -7,7 +7,7 @@ import pro.javacard.ssh.utils.Helpers;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
-// Opaque identity for unknown key types - enables passthrough without full parsing
+// An identity of an unknown type: parsed and serialized as is, compared by its bytes. It has no key.
 public record SSHOpaqueIdentity(String type, byte[] payload) implements SSHIdentity {
 
     public static SSHOpaqueIdentity fromBuffer(String type, ByteBuffer src) {
@@ -34,7 +34,7 @@ public record SSHOpaqueIdentity(String type, byte[] payload) implements SSHIdent
 
     @Override
     public SSHPublicKey getKey() {
-        throw new IllegalStateException("OpaqueIdentity does not have a (known) key");
+        throw new SSHUnknownTypeException("public key", type);
     }
 
     @Override

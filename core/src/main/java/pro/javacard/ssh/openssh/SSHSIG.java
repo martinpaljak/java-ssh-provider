@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SignatureException;
@@ -210,6 +211,9 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
     }
 
     private SSHIdentity check(byte[] dtbs, FIDOPolicy policy) throws GeneralSecurityException {
+        if (signer.isOpaque()) {
+            throw new InvalidKeyException("Unknown signer type: " + signer.getSSHType());
+        }
         if (!signature.verify(dtbs, signer.getKey(), policy)) {
             throw new SignatureException("Signature does not verify with " + signer);
         }

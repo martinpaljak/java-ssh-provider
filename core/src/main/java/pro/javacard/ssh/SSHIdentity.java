@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
 public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComment, SSHOpaqueIdentity, SSHPublicKey, SSHX509Certificate {
     Logger log = Logger.getLogger(SSHIdentity.class.getName());
 
-    // Parses a SSHPublicKey or SSHCertificate _without_ the comment
+    // Parses a SSHPublicKey or SSHCertificate _without_ the comment.
+    // An unknown type, also of the CA key or signature of a certificate, gives a SSHOpaqueIdentity that holds the rest of the buffer.
     static SSHIdentity fromByteBuffer(ByteBuffer buffer) throws IllegalArgumentException {
         // Peek the type
         buffer.mark();
@@ -33,7 +34,15 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
         log.log(Level.FINE, "loading identity: %s".formatted(type));
 
         if (KeyConf.cert.containsKey(type)) {
-            var cert = SSHCertificate.PARSER.fromByteBuffer(buffer);
+            final SSHCertificate cert;
+            try {
+                cert = SSHCertificate.PARSER.fromByteBuffer(buffer);
+            } catch (SSHUnknownTypeException e) {
+                // Unknown CA key or signature type
+                log.warning("%s in %s, treating as opaque".formatted(e.getMessage(), type));
+                buffer.reset();
+                return SSHOpaqueIdentity.fromBuffer(type, buffer);
+            }
             try {
                 // Verify signature
                 if (!cert.getSignature().verify(cert.dtbs(), cert.getSignatureKey(), SSHCertificate.CA_POLICY)) {
@@ -120,7 +129,7 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
         return getSSHType() + " " + Helpers.base64(toBytes());
     }
 
-    // The key itself or the key of the certificate
+    // The key itself or the key of the certificate. Throws SSHUnknownTypeException for an opaque identity.
     // NOTE: we leave getPublicKey() for SSHCertificate for it to be able to subclass Certificate
     SSHPublicKey getKey();
 
@@ -148,6 +157,11 @@ public sealed interface SSHIdentity permits SSHCertificate, SSHIdentityWithComme
         //var real = this instanceof SSHIdentityWithComment<?> with ? with.identity() : this;
         var real = real();
         return clazz.isInstance(real) ? Optional.of(clazz.cast(real)) : Optional.empty();
+    }
+
+    // True if the type is not known: no key, only bytes, type, fingerprint and comment
+    default boolean isOpaque() {
+        return real() instanceof SSHOpaqueIdentity;
     }
 
     default boolean isKey() {

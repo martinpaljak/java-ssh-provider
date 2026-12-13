@@ -101,7 +101,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                     return sc;
                 }
             }
-            throw new IllegalArgumentException("Unknown SSH signature type: " + sshsig);
+            throw new SSHUnknownTypeException("signature", sshsig);
         }
 
         public static boolean isFIDO(String sshsig) {
