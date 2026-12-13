@@ -41,7 +41,7 @@ public final class SignRequest extends AgentMessage<SignRequest> {
     public static SignRequest fromByteBuffer(ByteBuffer buffer) {
         var key = SSHWireFormat.get_bytes(buffer);
         var dtbs = SSHWireFormat.get_bytes(buffer);
-        var flags = buffer.getInt();
+        var flags = SSHWireFormat.get_int32(buffer);
 
         var pub = SSHIdentity.fromByteBuffer(ByteBuffer.wrap(key));
 

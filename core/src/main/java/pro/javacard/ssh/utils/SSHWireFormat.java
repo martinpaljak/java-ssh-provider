@@ -104,8 +104,40 @@ public final class SSHWireFormat {
         return new String(bytes, StandardCharsets.US_ASCII);
     }
 
+    // Short input is malformed input: IllegalArgumentException
+    private static void need(ByteBuffer buffer, int len) {
+        if (buffer.remaining() < len) {
+            throw new IllegalArgumentException("Truncated: need %d bytes, have %d".formatted(len, buffer.remaining()));
+        }
+    }
+
+    public static byte get_byte(ByteBuffer buffer) {
+        need(buffer, 1);
+        return buffer.get();
+    }
+
+    // All 32 bits, as is
+    public static int get_int32(ByteBuffer buffer) {
+        need(buffer, 4);
+        return buffer.getInt();
+    }
+
+    // All 64 bits, as is
+    public static long get_int64(ByteBuffer buffer) {
+        need(buffer, 8);
+        return buffer.getLong();
+    }
+
+    // Exactly len bytes, without a length prefix
+    public static byte[] get_fixed(ByteBuffer buffer, int len) {
+        need(buffer, len);
+        var bytes = new byte[len];
+        buffer.get(bytes);
+        return bytes;
+    }
+
     public static int get_uint32(ByteBuffer buffer) {
-        var i = buffer.getInt();
+        var i = get_int32(buffer);
         if (i < 0) {
             throw new IllegalArgumentException("i must be positive");
         }
@@ -113,19 +145,17 @@ public final class SSHWireFormat {
     }
 
     public static byte[] get_bytes(ByteBuffer buffer) {
-        var len = buffer.getInt();
+        var len = get_int32(buffer);
         if (len < 0 || len > MAX_MESSAGE_LENGTH) {
             throw new IllegalArgumentException("Invalid length: for chunk " + len);
         }
-        var str = new byte[len];
-        buffer.get(str);
-        return str;
+        return get_fixed(buffer, len);
     }
 
     public static boolean get_boolean(ByteBuffer buffer) {
         // RFC 4251 section 5: Boolean value
         // All non-zero values MUST be interpreted as TRUE; however,
         // applications MUST NOT store values other than 0 and 1.
-        return buffer.get() != 0;
+        return get_byte(buffer) != 0;
     }
 }

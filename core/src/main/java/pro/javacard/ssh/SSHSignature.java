@@ -158,7 +158,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                         throw new IllegalArgumentException("Invalid signature type for FIDO");
                     }
                     var flags = src.get();
-                    var counter = Integer.toUnsignedLong(src.getInt());
+                    var counter = Integer.toUnsignedLong(SSHWireFormat.get_int32(src));
                     return new FIDOPayload<>(signature, flags, counter);
                 }
 
@@ -206,7 +206,7 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
                     throw new IllegalArgumentException("Invalid signature type for WebAuthn: " + signature);
                 }
                 var flags = src.get();
-                var counter = Integer.toUnsignedLong(src.getInt());
+                var counter = Integer.toUnsignedLong(SSHWireFormat.get_int32(src));
                 var origin = SSHWireFormat.get_safe_string(src);
                 var clientDataJSON = SSHWireFormat.get_string(src);
                 var extensions = SSHWireFormat.get_bytes(src);

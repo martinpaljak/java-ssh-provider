@@ -20,7 +20,7 @@ public record UserAuthPayload(byte[] dtbs, String username, String connection, S
         // Described in https://github.com/openssh/openssh-portable/blob/master/PROTOCOL#L434
         // and https://datatracker.ietf.org/doc/html/rfc4252#page-9
         SSHWireFormat.get_bytes(buffer); // Skip session
-        var code = buffer.get();
+        var code = SSHWireFormat.get_byte(buffer);
         if (code == 50) {
             var username = SSHWireFormat.get_safe_string(buffer);
             var connection = SSHWireFormat.get_safe_string(buffer);

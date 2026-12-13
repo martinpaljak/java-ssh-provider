@@ -66,10 +66,9 @@ public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPubl
         var keytype = KeyConf.fromCert(type);
         var key = SSHPublicKey.parse(keytype, buffer);
 
-        var serial = new byte[8];
-        buffer.get(serial);
+        var serial = SSHWireFormat.get_fixed(buffer, 8);
 
-        int cert_type = buffer.getInt();
+        int cert_type = SSHWireFormat.get_int32(buffer);
         var key_id = SSHWireFormat.get_string(buffer);
 
         var principals_len = buffer.getInt();
@@ -80,11 +79,11 @@ public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPubl
             principals.add(principal);
         }
 
-        var after = buffer.getLong();
+        var after = SSHWireFormat.get_int64(buffer);
         if (after < 0) {
             throw new IllegalArgumentException("Invalid after: " + after);
         }
-        var before = buffer.getLong();
+        var before = SSHWireFormat.get_int64(buffer);
         if (before < -1 || before == 0) {
             throw new IllegalArgumentException("Invalid before: " + before);
         }

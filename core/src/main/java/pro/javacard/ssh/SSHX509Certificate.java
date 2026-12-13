@@ -51,12 +51,12 @@ public final class SSHX509Certificate extends X509Certificate implements SSHIden
 
     public static SSHX509Certificate fromByteBuffer(ByteBuffer src) {
         var type = SSHWireFormat.get_safe_string(src);
-        var numder = src.getInt();
+        var numder = SSHWireFormat.get_int32(src);
         if (numder != 1) {
             throw new IllegalArgumentException("Must have exactly one certificate");
         }
         var der = SSHWireFormat.get_bytes(src);
-        var numocsp = src.getInt();
+        var numocsp = SSHWireFormat.get_int32(src);
         if (numocsp != 0) {
             throw new IllegalArgumentException("Must have zero OCSP responses");
         }

@@ -20,8 +20,7 @@ public record SSHSIGPayload(byte[] dtbs, String namespace, byte[] reserved, Stri
     // Described in https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig#L79
     public static SSHSIGPayload fromByteBuffer(ByteBuffer buffer) {
         var start = buffer.position();
-        var magic = new byte[SSHSIG.MAGIC_LEN];
-        buffer.get(magic);
+        var magic = SSHWireFormat.get_fixed(buffer, SSHSIG.MAGIC_LEN);
         if (!Arrays.equals(SSHSIG.MAGIC(), magic)) {
             throw new IllegalArgumentException("Invalid magic: %s".formatted(Helpers.toHex(magic)));
         }

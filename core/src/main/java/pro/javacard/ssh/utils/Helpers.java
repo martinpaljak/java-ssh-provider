@@ -148,7 +148,7 @@ public final class Helpers {
 
     public static byte[] der2rs(byte[] der, int componentLen) {
         ByteBuffer buffer = ByteBuffer.wrap(der);
-        if (buffer.get() != 0x30) {
+        if (SSHWireFormat.get_byte(buffer) != 0x30) {
             throw new IllegalArgumentException("Expected SEQUENCE tag");
         }
         var len = get_der_len(buffer);
@@ -161,7 +161,7 @@ public final class Helpers {
     }
 
     private static int get_der_len(ByteBuffer buffer) {
-        var b1 = buffer.get() & 0xFF;
+        var b1 = SSHWireFormat.get_byte(buffer) & 0xFF;
 
         // Short form
         if ((b1 & 0x80) == 0) {
@@ -172,16 +172,15 @@ public final class Helpers {
         if (b1 != 0x81) {
             throw new IllegalArgumentException("Only single-byte long form DER length supported");
         }
-        return buffer.get() & 0xFF;
+        return SSHWireFormat.get_byte(buffer) & 0xFF;
     }
 
     private static byte[] get_der_bigint(ByteBuffer buffer) {
-        if (buffer.get() != 0x02) {
+        if (SSHWireFormat.get_byte(buffer) != 0x02) {
             throw new IllegalArgumentException("Expected INTEGER tag");
         }
         var length = get_der_len(buffer);
-        byte[] value = new byte[length];
-        buffer.get(value);
+        byte[] value = SSHWireFormat.get_fixed(buffer, length);
 
         // Remove padding zero byte if present
         if (length > 1 && value[0] == 0x00 && (value[1] & 0x80) != 0) {

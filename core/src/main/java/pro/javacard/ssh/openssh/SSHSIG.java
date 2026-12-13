@@ -128,12 +128,11 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
     public static final Parser<SSHSIG> PARSER = SSHSIG::fromByteBuffer;
 
     public static SSHSIG fromByteBuffer(ByteBuffer buffer) {
-        var mgc = new byte[MAGIC_LEN];
-        buffer.get(mgc);
+        var mgc = SSHWireFormat.get_fixed(buffer, MAGIC_LEN);
         if (!Arrays.equals(MAGIC(), mgc)) {
             throw new IllegalArgumentException("Invalid SSHSIG magic: " + Helpers.toHex(mgc));
         }
-        var version = buffer.getInt();
+        var version = SSHWireFormat.get_int32(buffer);
         if (version != VERSION) {
             throw new IllegalArgumentException("Unsupported SSHSIG version: " + version);
         }

@@ -11,7 +11,6 @@ import java.io.PrintWriter;
 import java.io.Serial;
 import java.io.StringWriter;
 import java.math.BigInteger;
-import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -295,15 +294,11 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
 
     // Called from string parsing methods
     public static SSHPublicKey ofTypeFromBytes(String type, byte[] buffer) {
-        try {
-            var k = PARSER.fromByteBuffer(ByteBuffer.wrap(buffer));
-            if (!k.getSSHType().equals(type)) {
-                throw new IllegalArgumentException("mismatching key type: %s vs %s".formatted(type, k.getSSHType()));
-            }
-            return k;
-        } catch (BufferUnderflowException e) {
-            throw new IllegalArgumentException("could not parse key: " + type + " from " + e.getMessage());
+        var k = PARSER.fromByteBuffer(ByteBuffer.wrap(buffer));
+        if (!k.getSSHType().equals(type)) {
+            throw new IllegalArgumentException("mismatching key type: %s vs %s".formatted(type, k.getSSHType()));
         }
+        return k;
     }
 
     @Override
