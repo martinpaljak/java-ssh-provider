@@ -3,9 +3,6 @@
 package pro.javacard.ssh.utils;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -15,73 +12,66 @@ public final class SSHWireFormat {
     private SSHWireFormat() {
     }
 
-    public static class SSHWireOutputStream extends OutputStream {
-        final DataOutputStream data;
-        final ByteArrayOutputStream bos;
+    // Writes to memory, so nothing here throws IOException
+    public static final class SSHWireOutputStream extends ByteArrayOutputStream {
 
-        SSHWireOutputStream(ByteArrayOutputStream out) {
-            bos = out;
-            data = new DataOutputStream(out);
+        private SSHWireOutputStream() {
         }
 
-        public void ssh_uint32(int i) throws IOException {
+        public void ssh_uint32(int i) {
             if (i < 0) {
                 throw new IllegalArgumentException("must be positive: " + i);
             }
-            data.writeInt(i);
+            ssh_uint32_bits(i);
         }
 
-        public void ssh_uint32(long i) throws IOException {
+        public void ssh_uint32(long i) {
             if (i < 0 || i > 0xFFFFFFFFL) {
                 throw new IllegalArgumentException("must be positive and fit in 32 bits: " + i);
             }
-            data.writeInt((int) i);
+            ssh_uint32_bits((int) i);
         }
 
-        @Override
-        public void write(int b) throws IOException {
-            data.write(b);
+        private void ssh_uint32_bits(int i) {
+            write(i >>> 24);
+            write(i >>> 16);
+            write(i >>> 8);
+            write(i);
         }
 
-        public void ssh_bytes(byte[] d) throws IOException {
+        public void ssh_bytes(byte[] d) {
             ssh_uint32(d.length);
-            write(d);
+            writeBytes(d);
         }
 
-        public void ssh_string(String s) throws IOException {
+        public void ssh_string(String s) {
             ssh_bytes(s.getBytes(StandardCharsets.UTF_8));
         }
 
         @Override
-        public void flush() throws IOException {
-            data.flush();
+        public void write(byte[] b) {
+            writeBytes(b);
         }
 
         public byte[] bytes() {
-            return bos.toByteArray();
+            return toByteArray();
         }
     }
 
     public static SSHWireOutputStream create() {
-        return new SSHWireOutputStream(new ByteArrayOutputStream());
+        return new SSHWireOutputStream();
     }
 
     public static byte[] bytes(byte[] bytes) {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_bytes(bytes);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_bytes(bytes);
+        return bin.bytes();
     }
 
     public static byte[] string(String s) {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(s);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(s);
+        return bin.bytes();
     }
 
     public static String get_string(ByteBuffer buffer) {

@@ -5,7 +5,6 @@ package pro.javacard.ssh.agent.messages;
 import pro.javacard.ssh.utils.SSHSerializable;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 
 public final class Extension extends AgentMessage<Extension> {
@@ -41,12 +40,9 @@ public final class Extension extends AgentMessage<Extension> {
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(type);
-            bin.write(payload);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(type);
+        bin.write(payload);
+        return bin.bytes();
     }
 }

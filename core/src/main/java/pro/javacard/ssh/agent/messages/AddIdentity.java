@@ -6,7 +6,6 @@ import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHOpaqueIdentity;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
@@ -43,13 +42,10 @@ public final class AddIdentity extends AgentMessage<AddIdentity> {
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(type);
-            bin.ssh_bytes(identity.toBytes());
-            bin.ssh_string(identity.getComment().orElse(""));
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(type);
+        bin.ssh_bytes(identity.toBytes());
+        bin.ssh_string(identity.getComment().orElse(""));
+        return bin.bytes();
     }
 }

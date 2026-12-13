@@ -6,7 +6,6 @@ import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.dtbs.DTBSPayload;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 
 public final class SignRequest extends AgentMessage<SignRequest> {
@@ -50,14 +49,11 @@ public final class SignRequest extends AgentMessage<SignRequest> {
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_bytes(identity.toBytes());
-            bin.ssh_bytes(dtbs);
-            bin.ssh_uint32(flags);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_bytes(identity.toBytes());
+        bin.ssh_bytes(dtbs);
+        bin.ssh_uint32(flags);
+        return bin.bytes();
     }
 
     @Override

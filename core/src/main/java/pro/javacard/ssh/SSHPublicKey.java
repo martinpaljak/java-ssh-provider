@@ -6,7 +6,6 @@ import pro.javacard.ssh.utils.Helpers;
 import pro.javacard.ssh.utils.SSHSerializable;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Serial;
 import java.io.StringWriter;
@@ -54,13 +53,10 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(type);
-            bin.write(container.toBytes());
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(type);
+        bin.write(container.toBytes());
+        return bin.bytes();
     }
 
     private SSHPublicKey(String type, PublicKeyContainer<?> container) {
@@ -109,17 +105,14 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                bin.ssh_string(curve.sshCurve);
-                var len = curve.curvelen;
-                var x = Helpers.positive(pub.getW().getAffineX().toByteArray());
-                var y = Helpers.positive(pub.getW().getAffineY().toByteArray());
-                var blob = Helpers.concatenate(new byte[]{0x04}, Helpers.leftpad(x, len), Helpers.leftpad(y, len));
-                bin.ssh_bytes(blob);
-                return bin.bytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            bin.ssh_string(curve.sshCurve);
+            var len = curve.curvelen;
+            var x = Helpers.positive(pub.getW().getAffineX().toByteArray());
+            var y = Helpers.positive(pub.getW().getAffineY().toByteArray());
+            var blob = Helpers.concatenate(new byte[]{0x04}, Helpers.leftpad(x, len), Helpers.leftpad(y, len));
+            bin.ssh_bytes(blob);
+            return bin.bytes();
         }
 
         @Override
@@ -167,15 +160,12 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                var exponent = pub.getPublicExponent().toByteArray();
-                var modulus = pub.getModulus().toByteArray();
-                bin.ssh_bytes(exponent);
-                bin.ssh_bytes(modulus);
-                return bin.bytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            var exponent = pub.getPublicExponent().toByteArray();
+            var modulus = pub.getModulus().toByteArray();
+            bin.ssh_bytes(exponent);
+            bin.ssh_bytes(modulus);
+            return bin.bytes();
         }
 
         @Override
@@ -202,13 +192,10 @@ public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializab
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                bin.write(key.toBytes());
-                bin.ssh_bytes(appdata);
-                return bin.bytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            bin.write(key.toBytes());
+            bin.ssh_bytes(appdata);
+            return bin.bytes();
         }
 
         @Override

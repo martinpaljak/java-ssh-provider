@@ -7,7 +7,6 @@ import pro.javacard.ssh.utils.SSHSerializable;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.Serial;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -72,14 +71,13 @@ public final class SSHX509Certificate extends X509Certificate implements SSHIden
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
+        try {
+            var bin = SSHWireFormat.create();
             bin.ssh_string(type);
             bin.ssh_uint32(1); // Single certificate
             bin.ssh_bytes(x509.getEncoded());
             bin.ssh_uint32(0); // No OCSP
             return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         } catch (CertificateEncodingException e) {
             throw new IllegalArgumentException(e);
         }

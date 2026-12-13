@@ -73,13 +73,10 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(type);
-            bin.write(payload.toBytes());
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(type);
+        bin.write(payload.toBytes());
+        return bin.bytes();
     }
 
     public sealed interface SSHSignaturePayload<T> extends SSHSerializable<T> permits ECDSAPayload, Ed25519Payload, FIDOPayload, RSAPayload, WebAuthnPayload {
@@ -125,13 +122,10 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                bin.ssh_bytes(r);
-                bin.ssh_bytes(s);
-                return SSHWireFormat.bytes(bin.bytes());
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            bin.ssh_bytes(r);
+            bin.ssh_bytes(s);
+            return SSHWireFormat.bytes(bin.bytes());
         }
 
         @Override
@@ -171,14 +165,11 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                bin.write(signature.toBytes());
-                bin.write(flags);
-                bin.ssh_uint32(counter);
-                return bin.bytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            bin.write(signature.toBytes());
+            bin.write(flags);
+            bin.ssh_uint32(counter);
+            return bin.bytes();
         }
 
         @Override
@@ -216,17 +207,14 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
         @Override
         public byte[] toBytes() {
-            try (var bin = SSHWireFormat.create()) {
-                bin.write(signature.toBytes());
-                bin.write(flags);
-                bin.ssh_uint32(counter);
-                bin.ssh_string(origin);
-                bin.ssh_string(clientdata);
-                bin.ssh_bytes(extensions);
-                return bin.bytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            var bin = SSHWireFormat.create();
+            bin.write(signature.toBytes());
+            bin.write(flags);
+            bin.ssh_uint32(counter);
+            bin.ssh_string(origin);
+            bin.ssh_string(clientdata);
+            bin.ssh_bytes(extensions);
+            return bin.bytes();
         }
 
         @Override
@@ -326,27 +314,23 @@ public record SSHSignature(String type, SSHSignaturePayload<?> payload) implemen
 
     // Convert the Java format to SSH format. Called from SSHSignatureSpi.engineSign
     public static byte[] java2ssh(byte[] signature, String type) {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_string(type);
-            var sig = SigConf.fromSSH(type);
-            switch (sig) {
-                case ED25519, RSA256, RSA512 -> bin.ssh_bytes(signature);
-                case ECDSA256, ECDSA384, ECDSA521 -> {
-                    try (var tmp = SSHWireFormat.create()) {
-                        var clen = sig.key.curvelen;
-                        byte[] rs = Helpers.der2rs(signature, sig.key.curvelen);
-                        byte[] r = Arrays.copyOfRange(rs, 0, clen);
-                        byte[] s = Arrays.copyOfRange(rs, clen, rs.length);
-                        tmp.ssh_bytes(new BigInteger(1, r).toByteArray());
-                        tmp.ssh_bytes(new BigInteger(1, s).toByteArray());
-                        bin.ssh_bytes(tmp.bytes());
-                    }
-                }
-                default -> throw new IllegalStateException("Can not convert signature from Java to SSH: " + type);
+        var bin = SSHWireFormat.create();
+        bin.ssh_string(type);
+        var sig = SigConf.fromSSH(type);
+        switch (sig) {
+            case ED25519, RSA256, RSA512 -> bin.ssh_bytes(signature);
+            case ECDSA256, ECDSA384, ECDSA521 -> {
+                var tmp = SSHWireFormat.create();
+                var clen = sig.key.curvelen;
+                byte[] rs = Helpers.der2rs(signature, sig.key.curvelen);
+                byte[] r = Arrays.copyOfRange(rs, 0, clen);
+                byte[] s = Arrays.copyOfRange(rs, clen, rs.length);
+                tmp.ssh_bytes(new BigInteger(1, r).toByteArray());
+                tmp.ssh_bytes(new BigInteger(1, s).toByteArray());
+                bin.ssh_bytes(tmp.bytes());
             }
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+            default -> throw new IllegalStateException("Can not convert signature from Java to SSH: " + type);
         }
+        return bin.bytes();
     }
 }

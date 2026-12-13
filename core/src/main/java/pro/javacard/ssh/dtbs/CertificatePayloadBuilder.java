@@ -6,7 +6,6 @@ import pro.javacard.ssh.*;
 import pro.javacard.ssh.utils.Helpers;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.time.Instant;
@@ -140,14 +139,13 @@ public final class CertificatePayloadBuilder {
         return this;
     }
 
-    private byte[] serializeOptions(Map<String, byte[]> options) throws IOException {
-        try (var stream = SSHWireFormat.create()) {
-            for (var entry : options.entrySet()) {
-                stream.ssh_string(entry.getKey());
-                stream.ssh_bytes(entry.getValue());
-            }
-            return stream.bytes();
+    private byte[] serializeOptions(Map<String, byte[]> options) {
+        var stream = SSHWireFormat.create();
+        for (var entry : options.entrySet()) {
+            stream.ssh_string(entry.getKey());
+            stream.ssh_bytes(entry.getValue());
         }
+        return stream.bytes();
     }
 
     public CertificatePayload build(SSHPublicKey signKey) {
@@ -170,70 +168,66 @@ public final class CertificatePayloadBuilder {
         Objects.requireNonNull(signKey, "Sign key must be set");
 
 
-        try (var stream = SSHWireFormat.create()) {
-            stream.ssh_string(type);
-            stream.ssh_bytes(nonce);
-            // Serialize the public key _contents_ (not the key itself, which includes the type header)
-            stream.write(publicKey.getContainer().toBytes());
+        var stream = SSHWireFormat.create();
+        stream.ssh_string(type);
+        stream.ssh_bytes(nonce);
+        // Serialize the public key _contents_ (not the key itself, which includes the type header)
+        stream.write(publicKey.getContainer().toBytes());
 
-            // Write serial as uint64 (8 bytes)
-            stream.write(Helpers.leftpad(serial.toByteArray(), 8));
+        // Write serial as uint64 (8 bytes)
+        stream.write(Helpers.leftpad(serial.toByteArray(), 8));
 
-            // Write cert type as uint32
-            stream.ssh_uint32(certType);
+        // Write cert type as uint32
+        stream.ssh_uint32(certType);
 
-            // Write key id
-            stream.ssh_string(id);
+        // Write key id
+        stream.ssh_string(id);
 
-            // Write principals
-            try (var principalsStream = SSHWireFormat.create()) {
-                for (String principal : principals) {
-                    principalsStream.ssh_string(principal);
-                }
-                stream.ssh_bytes(principalsStream.bytes());
-            }
-
-            // Write valid after and before as uint64
-            byte[] afterBytes = new byte[8];
-            ByteBuffer.wrap(afterBytes).putLong(after);
-            stream.write(afterBytes);
-
-            byte[] beforeBytes = new byte[8];
-            ByteBuffer.wrap(beforeBytes).putLong(before);
-            stream.write(beforeBytes);
-
-            // Write critical options
-            stream.ssh_bytes(serializeOptions(options));
-
-            // Write extensions
-            stream.ssh_bytes(serializeOptions(extensions));
-
-            // Write reserved field (empty string)
-            stream.ssh_bytes(reserved);
-
-            // Write signature key (with type)
-            stream.ssh_bytes(signKey.toBytes());
-
-            var dtbs = stream.bytes();
-
-            return new CertificatePayload(
-                    dtbs,
-                    type,
-                    nonce,
-                    publicKey,
-                    serial,
-                    SSHCertificate.Type.of(certType),
-                    id,
-                    principals,
-                    after,
-                    before,
-                    options,
-                    extensions,
-                    signKey
-            );
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to serialize certificate payload", e);
+        // Write principals
+        var principalsStream = SSHWireFormat.create();
+        for (String principal : principals) {
+            principalsStream.ssh_string(principal);
         }
+        stream.ssh_bytes(principalsStream.bytes());
+
+        // Write valid after and before as uint64
+        byte[] afterBytes = new byte[8];
+        ByteBuffer.wrap(afterBytes).putLong(after);
+        stream.write(afterBytes);
+
+        byte[] beforeBytes = new byte[8];
+        ByteBuffer.wrap(beforeBytes).putLong(before);
+        stream.write(beforeBytes);
+
+        // Write critical options
+        stream.ssh_bytes(serializeOptions(options));
+
+        // Write extensions
+        stream.ssh_bytes(serializeOptions(extensions));
+
+        // Write reserved field (empty string)
+        stream.ssh_bytes(reserved);
+
+        // Write signature key (with type)
+        stream.ssh_bytes(signKey.toBytes());
+
+        var dtbs = stream.bytes();
+
+        return new CertificatePayload(
+                dtbs,
+                type,
+                nonce,
+                publicKey,
+                serial,
+                SSHCertificate.Type.of(certType),
+                id,
+                principals,
+                after,
+                before,
+                options,
+                extensions,
+                signKey
+        );
     }
 
     // Signer decides the signature format.

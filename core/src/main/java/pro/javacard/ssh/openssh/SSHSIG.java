@@ -154,18 +154,15 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.write(MAGIC());
-            bin.ssh_uint32(version);
-            bin.ssh_bytes(signer.toBytes());
-            bin.ssh_string(namespace);
-            bin.ssh_bytes(reserved);
-            bin.ssh_string(hash_algorithm.sshhash);
-            bin.ssh_bytes(signature.toBytes());
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.write(MAGIC());
+        bin.ssh_uint32(version);
+        bin.ssh_bytes(signer.toBytes());
+        bin.ssh_string(namespace);
+        bin.ssh_bytes(reserved);
+        bin.ssh_string(hash_algorithm.sshhash);
+        bin.ssh_bytes(signature.toBytes());
+        return bin.bytes();
     }
 
     // The blob this signature must have signed for the given namespace and hash.
@@ -181,16 +178,13 @@ public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] r
 
     // Reserved is always empty in the signed blob, whatever the parsed signature carries.
     private static byte[] blob(String namespace, Hash hash, byte[] digest) {
-        try (var bin = SSHWireFormat.create()) {
-            bin.write(MAGIC());
-            bin.ssh_string(namespace);
-            bin.ssh_bytes(new byte[0]);
-            bin.ssh_string(hash.sshhash);
-            bin.ssh_bytes(digest);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.write(MAGIC());
+        bin.ssh_string(namespace);
+        bin.ssh_bytes(new byte[0]);
+        bin.ssh_string(hash.sshhash);
+        bin.ssh_bytes(digest);
+        return bin.bytes();
     }
 
     // Returns the signer for the caller to judge. Passing namespace() and hash_algorithm() back in

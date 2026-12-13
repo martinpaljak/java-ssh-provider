@@ -6,7 +6,6 @@ import pro.javacard.ssh.SSHIdentity;
 import pro.javacard.ssh.SSHIdentityWithComment;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -45,15 +44,12 @@ public final class IdentitiesAnswer extends AgentMessage<IdentitiesAnswer> {
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.ssh_uint32(identities.size());
-            for (var identity : identities) {
-                bin.ssh_bytes(identity.toBytes());
-                bin.ssh_string(identity.getComment().orElse(""));
-            }
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        var bin = SSHWireFormat.create();
+        bin.ssh_uint32(identities.size());
+        for (var identity : identities) {
+            bin.ssh_bytes(identity.toBytes());
+            bin.ssh_string(identity.getComment().orElse(""));
         }
+        return bin.bytes();
     }
 }

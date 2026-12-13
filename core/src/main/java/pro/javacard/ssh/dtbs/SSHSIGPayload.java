@@ -6,7 +6,6 @@ import pro.javacard.ssh.openssh.SSHSIG;
 import pro.javacard.ssh.utils.Helpers;
 import pro.javacard.ssh.utils.SSHWireFormat;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.logging.Logger;
@@ -39,16 +38,13 @@ public record SSHSIGPayload(byte[] dtbs, String namespace, byte[] reserved, Stri
 
     @Override
     public byte[] toBytes() {
-        try (var bin = SSHWireFormat.create()) {
-            bin.write(SSHSIG.MAGIC());
-            bin.ssh_string(namespace);
-            bin.ssh_bytes(reserved);
-            bin.ssh_string(hash_algorithm);
-            bin.ssh_bytes(hash);
-            return bin.bytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        var bin = SSHWireFormat.create();
+        bin.write(SSHSIG.MAGIC());
+        bin.ssh_string(namespace);
+        bin.ssh_bytes(reserved);
+        bin.ssh_string(hash_algorithm);
+        bin.ssh_bytes(hash);
+        return bin.bytes();
     }
 
     @Override
