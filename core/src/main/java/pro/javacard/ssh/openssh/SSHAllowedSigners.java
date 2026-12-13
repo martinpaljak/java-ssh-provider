@@ -23,7 +23,6 @@ import static pro.javacard.ssh.openssh.SSHPatternMatcher.quote;
 import static pro.javacard.ssh.openssh.SSHPatternMatcher.unquoteIfNeeded;
 
 // See https://man.openbsd.org/ssh-keygen.1#ALLOWED_SIGNERS
-@SuppressWarnings("StringSplitter")
 public final class SSHAllowedSigners {
 
     private static final Logger log = Logger.getLogger(SSHAllowedSigners.class.getName());

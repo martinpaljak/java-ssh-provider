@@ -18,12 +18,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.logging.Logger;
 
-@SuppressWarnings("ArrayRecordComponent")
 public record SSHSignature(String type, SSHSignaturePayload<?> payload) implements SSHSerializable<SSHSignature> {
 
     private static final Logger log = Logger.getLogger(SSHSignature.class.getName());
 
-    @SuppressWarnings("ImmutableEnumChecker")
     public enum SigConf {
         ED25519("ssh-ed25519", Ed25519Payload.PARSER, "Ed25519", KeyConf.ED25519),
         ECDSA256("ecdsa-sha2-nistp256", ECDSAPayload.PARSER, "SHA256withECDSA", KeyConf.SECP256R1),

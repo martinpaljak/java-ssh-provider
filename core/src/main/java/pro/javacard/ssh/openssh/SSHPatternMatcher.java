@@ -26,7 +26,6 @@ public final class SSHPatternMatcher {
         return CIDR_PATTERN.matcher(cidr).matches();
     }
 
-    @SuppressWarnings("StringSplitter")
     public static boolean matchesRange(String input, String netblock) {
         try {
             var parts = netblock.split("/");

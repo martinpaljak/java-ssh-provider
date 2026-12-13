@@ -80,7 +80,6 @@ public final class CertificatePayloadBuilder {
         return this;
     }
 
-    @SuppressWarnings("UnusedMethod")
     private CertificatePayloadBuilder after(long after) {
         this.after = after;
         return this;
@@ -98,7 +97,6 @@ public final class CertificatePayloadBuilder {
         return this;
     }
 
-    @SuppressWarnings("UnusedMethod")
     private CertificatePayloadBuilder before(long before) {
         this.before = before;
         return this;

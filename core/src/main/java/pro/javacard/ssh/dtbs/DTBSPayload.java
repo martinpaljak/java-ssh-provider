@@ -9,7 +9,6 @@ import pro.javacard.ssh.utils.SSHWireFormat;
 import java.nio.ByteBuffer;
 import java.util.List;
 
-@SuppressWarnings("ArrayRecordComponent")
 public sealed interface DTBSPayload<T> extends SSHSerializable<T> permits CertificatePayload, GenericPayload, UserAuthPayload, SSHSIGPayload {
     String pattern();
 

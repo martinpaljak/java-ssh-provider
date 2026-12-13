@@ -7,7 +7,6 @@ import pro.javacard.ssh.utils.SSHWireFormat;
 
 import java.nio.ByteBuffer;
 
-@SuppressWarnings("ArrayRecordComponent")
 public record UserAuthPayload(byte[] dtbs, String username, String connection, String method, boolean has_signature,
                               String pkalg,
                               SSHIdentity pubkey, SSHIdentity serverhost) implements DTBSPayload<UserAuthPayload> {

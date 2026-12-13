@@ -8,7 +8,6 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 // Opaque identity for unknown key types - enables passthrough without full parsing
-@SuppressWarnings("ArrayRecordComponent")
 public record SSHOpaqueIdentity(String type, byte[] payload) implements SSHIdentity {
 
     public static SSHOpaqueIdentity fromBuffer(String type, ByteBuffer src) {

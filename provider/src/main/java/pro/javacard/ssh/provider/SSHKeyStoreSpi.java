@@ -100,7 +100,6 @@ public final class SSHKeyStoreSpi extends KeyStoreSpi {
         return resolveAlias(alias);
     }
 
-    @SuppressWarnings("JavaUtilDate")
     @Override
     public Date engineGetCreationDate(String alias) {
         var e = resolveAlias(alias);

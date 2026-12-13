@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.util.*;
 import java.util.logging.Logger;
 
-@SuppressWarnings("ArrayRecordComponent")
 public record CertificatePayload(byte[] dtbs, String type, byte[] nonce, SSHPublicKey publicKey, BigInteger serial,
                                  SSHCertificate.Type certType,
                                  String id, List<String> principals, long after, long before,

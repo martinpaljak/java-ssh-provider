@@ -11,7 +11,6 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.logging.Logger;
 
-@SuppressWarnings("ArrayRecordComponent")
 public record SSHSIGPayload(byte[] dtbs, String namespace, byte[] reserved, String hash_algorithm,
                             byte[] hash) implements DTBSPayload<SSHSIGPayload> {
     private static final Logger log = Logger.getLogger(SSHSIGPayload.class.getName());

@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 // Utility class for various key and certificate type mappings and lookups
-@SuppressWarnings("ImmutableEnumChecker")
 public enum KeyConf {
     SECP256R1("ecdsa-sha2-nistp256", "ecdsa-sha2-nistp256-cert-v01@openssh.com", SSHPublicKey.SSHECPublicKey.PARSER, "secp256r1", "nistp256", 32),
     SECP384R1("ecdsa-sha2-nistp384", "ecdsa-sha2-nistp384-cert-v01@openssh.com", SSHPublicKey.SSHECPublicKey.PARSER, "secp384r1", "nistp384", 48),

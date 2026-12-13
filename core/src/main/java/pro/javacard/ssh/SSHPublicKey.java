@@ -28,7 +28,6 @@ import java.util.logging.Logger;
 
 // NOTE: keep in mind that public keys come from untrusted sources, so we need to be careful with parsing them
 // TLC: this class could be shorter and simpler, refactoring the container and type handling
-@SuppressWarnings("ArrayRecordComponent")
 public final class SSHPublicKey implements PublicKey, SSHIdentity, SSHSerializable<SSHPublicKey> {
     @Serial
     private static final long serialVersionUID = 2463666226688795498L;

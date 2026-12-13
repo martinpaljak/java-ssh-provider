@@ -26,7 +26,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-@SuppressWarnings("ArrayRecordComponent")
 public record SSHSIG(int version, SSHIdentity signer, String namespace, byte[] reserved, SSHSIG.Hash hash_algorithm,
                      SSHSignature signature) implements SSHSerializable<SSHSIG> {
 

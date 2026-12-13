@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 
 // See https://man.openbsd.org/sshd.8#SSH_KNOWN_HOSTS_FILE_FORMAT
 // See https://man.openbsd.org/ssh.1#VERIFYING_HOST_KEYS
-@SuppressWarnings({"StringSplitter", "ArrayRecordComponent"})
 public final class SSHKnownHosts {
 
     static final String CERT_AUTHORITY = "cert-authority";
