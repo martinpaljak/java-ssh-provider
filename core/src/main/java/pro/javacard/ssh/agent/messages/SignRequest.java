@@ -52,7 +52,7 @@ public final class SignRequest extends AgentMessage<SignRequest> {
         var bin = SSHWireFormat.create();
         bin.ssh_bytes(identity.toBytes());
         bin.ssh_bytes(dtbs);
-        bin.ssh_uint32(flags);
+        bin.ssh_uint32(Integer.toUnsignedLong(flags));
         return bin.bytes();
     }
 
